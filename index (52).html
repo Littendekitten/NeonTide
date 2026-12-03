@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>NEON TIDE</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game"></div>
+  <div id="damage"></div>
+
+  <div id="hud" class="hidden">
+    <div class="top-left">
+      <div class="panel">
+        <small id="missionTitle">FREE ROAM</small>
+        <div id="missionText">Enter a pink beacon to start a job.</div>
+        <b id="missionTimer"></b>
+      </div>
+      <button id="radioBtn" class="panel">📻 <span id="radioName">TIDE FM</span></button>
+    </div>
+    <div class="top-right">
+      <div id="stars">★★★★★</div>
+      <div id="cash">$500</div>
+      <div class="bar"><i id="armorBar"></i></div>
+      <div class="bar"><i id="healthBar"></i></div>
+      <button id="weaponBtn" class="panel"><b id="weaponName">PISTOL</b> <span id="ammo">60</span></button>
+      <canvas id="map" width="180" height="180"></canvas>
+    </div>
+    <div id="toast"></div>
+    <div id="crosshair">+</div>
+    <div id="speedo" class="panel hidden"><small id="carName"></small><div><b id="speed">0</b> KM/H</div><div class="bar"><i id="carBar"></i></div></div>
+    <button id="pauseBtn" class="panel">❚❚</button>
+    <div id="touch">
+      <div class="pad">
+        <button data-key="KeyW" class="up">▲</button>
+        <button data-key="KeyA" class="left">◀</button>
+        <button data-key="KeyS" class="down">▼</button>
+        <button data-key="KeyD" class="right">▶</button>
+      </div>
+      <div class="actions">
+        <button id="carBtn">CAR</button>
+        <button data-key="Space">JUMP<br>DRIFT</button>
+        <button data-key="Fire">FIRE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="startScreen" class="screen">
+    <div class="card">
+      <small>AN OPEN-CITY HUSTLE</small>
+      <h1>NEON TIDE</h1>
+      <p>The rain never stops in Kairo Atoll. Run jobs, borrow rides, and stay ahead of the Tide Patrol.</p>
+      <div class="controls">
+        <span><b>WASD</b> move / drive</span><span><b>MOUSE</b> look</span>
+        <span><b>CLICK</b> attack</span><span><b>E</b> enter / exit car</span>
+        <span><b>SPACE</b> jump / drift</span><span><b>SHIFT</b> sprint / boost</span>
+        <span><b>1 2 3 / Q</b> weapons</span><span><b>R</b> radio, <b>P</b> pause</span>
+      </div>
+      <button id="playBtn" class="big" disabled>LOADING…</button>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="screen hidden">
+    <div class="card"><h2>PAUSED</h2>
+      <button id="resumeBtn" class="big">RESUME</button>
+      <button id="restartBtn" class="big alt">RETURN TO CLINIC ($100)</button>
+    </div>
+  </div>
+
+  <div id="overScreen" class="screen hidden">
+    <div class="card"><h2 id="overTitle">FLATLINED</h2><p id="overText"></p>
+      <button id="respawnBtn" class="big">BACK TO THE STREETS</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
