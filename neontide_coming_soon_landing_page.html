@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeonTide — Coming December 5, 2026</title>
+    
+    <!-- Google Fonts: Orbitron & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Orbitron', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        abyss: '#030612',
+                        neon: {
+                            cyan: '#00f3ff',
+                            magenta: '#ff007f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #030612;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        .title-glow {
+            text-shadow: 
+                0 0 20px rgba(0, 243, 255, 0.55),
+                0 0 45px rgba(255, 0, 127, 0.3);
+        }
+
+        .glass-box {
+            background: rgba(8, 15, 34, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 243, 255, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="relative h-screen w-screen flex flex-col items-center justify-center px-4 select-none">
+
+    <!-- Subtle Animated Cyber-Ocean Canvas -->
+    <canvas id="waveCanvas" class="fixed inset-0 w-full h-full -z-20"></canvas>
+    <div class="fixed inset-0 bg-radial from-transparent via-abyss/50 to-abyss/95 pointer-events-none -z-10"></div>
+
+    <!-- Centerpiece Content -->
+    <main class="w-full max-w-xl mx-auto text-center flex flex-col items-center justify-center">
+        
+        <!-- Platform Exclusivity Badge -->
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-neon-cyan/35 bg-neon-cyan/10 backdrop-blur-md mb-6">
+            <span class="w-2 h-2 rounded-full bg-neon-cyan animate-pulse"></span>
+            <span class="text-xs font-medium tracking-widest uppercase text-neon-cyan">
+                Playable exclusively on Web
+            </span>
+        </div>
+
+        <!-- Game Title -->
+        <h1 class="title-glow font-display font-black text-5xl sm:text-7xl md:text-8xl tracking-wider text-white mb-4">
+            NeonTide
+        </h1>
+
+        <!-- Release Date -->
+        <p class="font-display text-base sm:text-xl tracking-[0.2em] uppercase text-slate-200 mb-10">
+            Coming <span class="text-neon-magenta font-bold">December 5, 2026</span>
+        </p>
+
+        <!-- Real-Time Live Countdown Timer -->
+        <div class="grid grid-cols-4 gap-2.5 sm:gap-4 w-full">
+            <div class="glass-box rounded-2xl py-4 px-2 sm:py-5">
+                <div id="cd-days" class="font-display font-extrabold text-2xl sm:text-4xl text-white">00</div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 mt-1">Days</div>
+            </div>
+            <div class="glass-box rounded-2xl py-4 px-2 sm:py-5">
+                <div id="cd-hours" class="font-display font-extrabold text-2xl sm:text-4xl text-white">00</div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 mt-1">Hours</div>
+            </div>
+            <div class="glass-box rounded-2xl py-4 px-2 sm:py-5">
+                <div id="cd-minutes" class="font-display font-extrabold text-2xl sm:text-4xl text-white">00</div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 mt-1">Mins</div>
+            </div>
+            <div class="glass-box rounded-2xl py-4 px-2 sm:py-5">
+                <div id="cd-seconds" class="font-display font-extrabold text-2xl sm:text-4xl text-neon-cyan">00</div>
+                <div class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 mt-1">Secs</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="fixed bottom-4 inset-x-0 text-center text-[11px] tracking-widest uppercase text-slate-500">
+        NeonTide &bull; Browser Release &bull; 12.05.2026
+    </footer>
+
+    <script>
+        /**
+         * 1. SUBTLE CYBER-OCEAN WAVE CANVAS
+         */
+        const canvas = document.getElementById('waveCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, phase = 0;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function animateWaves() {
+            phase += 0.015;
+            ctx.fillStyle = '#030612';
+            ctx.fillRect(0, 0, width, height);
+
+            // Soft central ambient glow
+            const glow = ctx.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, Math.max(width, height) * 0.55);
+            glow.addColorStop(0, 'rgba(0, 243, 255, 0.08)');
+            glow.addColorStop(0.5, 'rgba(255, 0, 127, 0.04)');
+            glow.addColorStop(1, 'rgba(3, 6, 18, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, width, height);
+
+            // Subtle horizontal neon tide lines
+            const waves = [
+                { amp: 22, freq: 0.0035, speed: 1.0, offset: height * 0.52, color: 'rgba(0, 243, 255, 0.25)' },
+                { amp: 28, freq: 0.0025, speed: -0.7, offset: height * 0.56, color: 'rgba(255, 0, 127, 0.22)' },
+                { amp: 16, freq: 0.0045, speed: 1.3, offset: height * 0.60, color: 'rgba(0, 243, 255, 0.14)' }
+            ];
+
+            waves.forEach((w, i) => {
+                ctx.beginPath();
+                ctx.strokeStyle = w.color;
+                ctx.lineWidth = 1.5;
+                for (let x = 0; x <= width; x += 10) {
+                    const y = w.offset + Math.sin(x * w.freq + phase * w.speed + i) * w.amp;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            });
+
+            requestAnimationFrame(animateWaves);
+        }
+        animateWaves();
+
+        /**
+         * 2. LIVE COUNTDOWN TO DECEMBER 5, 2026 (00:00:00)
+         */
+        const launchDate = new Date('2026-12-05T00:00:00').getTime();
+
+        function updateTimer() {
+            const now = Date.now();
+            const diff = Math.max(0, launchDate - now);
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const minutes = Math.floor((diff / (1000 * 60)) % 60);
+            const seconds = Math.floor((diff / 1000) % 60);
+
+            document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+            document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+            document.getElementById('cd-minutes').textContent = String(minutes).padStart(2, '0');
+            document.getElementById('cd-seconds').textContent = String(seconds).padStart(2, '0');
+        }
+        updateTimer();
+        setInterval(updateTimer, 1000);
+    </script>
+</body>
+</html>
