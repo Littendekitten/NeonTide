@@ -22,6 +22,7 @@
     </div>
     <div class="top-right">
       <div id="stars">★★★★★</div>
+      <div id="dark" class="hidden" title="Dark Stars"><span>★</span> <b id="darkCount">0x</b></div>
       <div id="cash">$500</div>
       <div class="bar"><i id="armorBar"></i></div>
       <div class="bar"><i id="healthBar"></i></div>
@@ -70,6 +71,16 @@
       <button id="saveBtn" class="big alt">SAVE GAME</button>
       <button id="charBtn" class="big alt">CHANGE CHARACTER</button>
       <button id="restartBtn" class="big alt">RETURN TO CLINIC ($100)</button>
+    </div>
+  </div>
+
+  <div id="courtScreen" class="screen hidden">
+    <div class="card"><small>KAIRO ATOLL COURT</small><h2>⚖️ THE JUDGE</h2>
+      <p id="judgeText"></p>
+      <input id="paySlider" type="range" min="0" max="0" step="10" value="0" aria-label="Amount to pay">
+      <b id="payInfo"></b>
+      <button id="verdictBtn" class="big">PAY</button>
+      <button id="jailBtn" class="big alt">PAY NOTHING, DO THE TIME</button>
     </div>
   </div>
 

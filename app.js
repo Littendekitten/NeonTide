@@ -17,6 +17,7 @@ const ISLAND = 360, HALF_ROAD = 8;
 const CANALS_X = [-120, 120], CANALS_Z = [-120], CANAL = 12;
 const nearRoad = v => ROADS.some(r => Math.abs(v - r) < HALF_ROAD);
 function inWater(x, z) {
+  if (x > 900) return false; // jail and prison grounds
   if (Math.abs(x) > ISLAND || Math.abs(z) > ISLAND) return true;
   if (CANALS_X.some(c => Math.abs(x - c) < CANAL) && !nearRoad(z)) return true;
   return CANALS_Z.some(c => Math.abs(z - c) < CANAL) && !nearRoad(x);
@@ -350,7 +351,7 @@ function makeCar(type, x, z, yaw, ai) {
     m.scale.set(0.6, 0.22, 0.35); m.position.set(o, 2, -0.3); root.add(m); return m;
   });
   scene.add(root);
-  const car = { type, name: t.name, max: t.max, acc: t.acc, hp: t.hp, maxHp: t.hp, x, z, y: 0, vy: 0, yaw, speed: 0, ai, dir: 0, tx: x, tz: z, root, wheels, lights };
+  const car = { crew: type === 'patrol' && ai ? 2 : 0, out: 0, type, name: t.name, max: t.max, acc: t.acc, hp: t.hp, maxHp: t.hp, x, z, y: 0, vy: 0, yaw, speed: 0, ai, dir: 0, tx: x, tz: z, root, wheels, lights };
   root.position.set(x, 0, z); root.rotation.y = yaw;
   cars.push(car);
   return car;
@@ -386,6 +387,12 @@ function resetWalker(o) {
     o.x = vertical ? r + off : s; o.z = vertical ? s : r + off; o.yaw = (vertical ? 0 : Math.PI / 2) + pick([0, Math.PI]);
   } while (inWater(o.x, o.z));
   o.hp = 40; o.flee = 0; o.fig.root.position.set(o.x, 0, o.z);
+}
+
+function resetBeat(o) {
+  let tries = 0;
+  do { resetWalker(o); } while (dist(o, player) < 60 && ++tries < 20);
+  o.hp = 70; o.fig.root.visible = true;
 }
 
 // ---------- audio ----------
@@ -475,7 +482,7 @@ const WEAPONS = [
   { name: 'PISTOL', rate: 0.28, dmg: 34, ammo: 60 },
   { name: 'SMG', rate: 0.1, dmg: 17, ammo: 120 }
 ];
-const state = { running: false, paused: false, over: false, time: 0, cash: 500, wanted: 0, calm: 0, arrest: 0, yaw: Math.PI, pitch: 0.3, zoom: 9, zoomNow: 9, aim: false, creating: false, lookIdle: 9, mission: null, jobs: 0 };
+const state = { running: false, paused: false, over: false, time: 0, cash: 500, wanted: 0, calm: 0, arrest: 0, dark: 0, court: null, jail: null, yaw: Math.PI, pitch: 0.3, zoom: 9, zoomNow: 9, aim: false, creating: false, lookIdle: 9, mission: null, jobs: 0 };
 const player = { x: 4, z: 28, y: 0, vy: 0, yaw: 0, hp: 100, armor: 50, weapon: 1, cool: 0, car: null, safe: { x: 4, z: 28 } };
 
 let toastTimer;
@@ -487,11 +494,13 @@ function addCash(n) {
   state.cash = Math.max(0, state.cash + n);
 }
 function addWanted(n) {
+  if (!state.wanted) state.backup = 12;
   state.wanted = Math.min(5, state.wanted + n); state.calm = 0;
   toast('TIDE PATROL ALERTED ' + '★'.repeat(state.wanted));
 }
 const ALERT_RADIUS = 14;
-const witnessed = (x, z) => cars.some(c => c.type === 'patrol' && c.ai && Math.hypot(c.x - x, c.z - z) < ALERT_RADIUS);
+const witnessed = (x, z) => cars.some(c => c.type === 'patrol' && c.ai && c.crew > 0 && Math.hypot(c.x - x, c.z - z) < ALERT_RADIUS)
+  || people.some(p => p.cop && p.hp > 0 && Math.hypot(p.x - x, p.z - z) < ALERT_RADIUS);
 function crime(x, z, n = 1) { if (witnessed(x, z)) addWanted(n); }
 
 function hurt(n) {
@@ -499,6 +508,7 @@ function hurt(n) {
   const soak = Math.min(player.armor, n * 0.7);
   player.armor -= soak; player.hp -= n - soak;
   $('damage').style.opacity = 0.7; setTimeout(() => { $('damage').style.opacity = 0; }, 120);
+  if (player.hp <= 0 && state.jail) { const a = ARENAS[state.jail.place]; Object.assign(player, { hp: 60, x: a.x, z: a.z + a.half - 2 }); return toast('KNOCKED OUT! GET BACK UP'); }
   if (player.hp <= 0) { const bill = 50 + state.wanted * 50; gameOver('FLATLINED', 'The harbor clinic patched you up. Bill: $' + bill + '.', bill); }
 }
 function gameOver(title, text, fee) {
@@ -518,11 +528,13 @@ function respawn() {
   player.safe = { x: 4, z: 28 };
   WEAPONS[1].ammo = Math.max(WEAPONS[1].ammo, 60);
   Object.assign(state, { over: false, paused: false, wanted: 0, arrest: 0 });
+  resetPolice(); audio.mute(false);
   endMission(); audio.mute(false);
   $('overScreen').classList.add('hidden'); $('pauseScreen').classList.add('hidden');
   lockMouse();
 }
 function useCar() {
+  if (state.jail) return;
   if (player.car) {
     const c = player.car;
     if (Math.abs(c.speed) > 15) return toast('SLOW DOWN TO EXIT');
@@ -535,11 +547,199 @@ function useCar() {
   const near = cars.filter(c => dist(c, player) < 5.5).sort((a, b) => dist(a, player) - dist(b, player))[0];
   if (!near) return toast('NO CAR CLOSE ENOUGH');
   const stolen = near.ai;
+  if (near.type === 'patrol' && near.crew) { deploy(near); addWanted(2); }
   near.ai = false; player.car = near; hero.root.visible = false;
   $('speedo').classList.remove('hidden'); $('carName').textContent = near.name;
   toast('DRIVING ' + near.name);
   if (stolen) crime(near.x, near.z, near.type === 'patrol' ? 2 : 1);
 }
+
+// ---------- police officers ----------
+// officers live in the same list as civilians, so bullets, punches and headshots work on them too
+const officers = () => people.filter(p => p.cop && p.hp > 0);
+function makeOfficer(x, z, car) {
+  const fig = makePerson(0x1c3f9e, 0x0c1430);
+  box(0.62, 0.17, 0.62, lit(0x0c1430), 0, 2.5, -0.02, fig.root);
+  box(0.4, 0.05, 0.24, lit(0x0c1430), 0, 2.43, 0.36, fig.root);
+  box(0.16, 0.16, 0.03, glow(0xffd23d), -0.2, 1.65, 0.23, fig.root);
+  box(0.77, 0.1, 0.45, glow(0x35a0ff), 0, 1.25, 0, fig.root);
+  fig.root.position.set(x, 0, z);
+  const o = { cop: true, fig, car, x, z, yaw: rand(0, 6.28), hp: 70, cool: rand(0.5, 1.5), speed: 2.4, down: 0 };
+  people.push(o); return o;
+}
+function removeOfficer(o) { scene.remove(o.fig.root); people.splice(people.indexOf(o), 1); }
+function deploy(c) {
+  for (let i = 0; i < c.crew; i++) {
+    const s = i ? -1 : 1, spot = { x: c.x + Math.cos(c.yaw) * 2.2 * s, z: c.z - Math.sin(c.yaw) * 2.2 * s };
+    const ok = !inWater(spot.x, spot.z);
+    makeOfficer(ok ? spot.x : c.x, ok ? spot.z : c.z, c);
+  }
+  c.out += c.crew; c.crew = 0; c.speed = 0;
+}
+// after an officer falls: if nobody who knows you is left, the police lose you completely
+function checkWitnesses() {
+  const reach = state.wanted ? 70 : ALERT_RADIUS;
+  const alive = officers().some(o => dist(o, player) < reach);
+  const manned = cars.some(c => c.type === 'patrol' && c.ai && c.crew > 0 && dist(c, player) < reach);
+  if (!alive && !manned) {
+    state.wanted = 0; state.arrest = 0;
+    return toast('NO WITNESSES. THE POLICE LOST YOU. DARK STARS: ' + state.dark);
+  }
+  addWanted(1);
+}
+function policeDown(count) { state.dark += count; checkWitnesses(); }
+function resetPolice() {
+  officers().concat(people.filter(p => p.cop && p.hp <= 0)).forEach(o => { if (o.car) removeOfficer(o); });
+  cars.forEach(c => { if (c.type === 'patrol') { c.out = 0; c.crew = 2; c.empty = 0; if (c.ai) placeTraffic(c); } });
+}
+function updateOfficers(dt) {
+  let grabbing = false;
+  for (const o of people.filter(p => p.cop)) {
+    if (o.hp <= 0) {
+      o.down -= dt;
+      if (o.down > 0) continue;
+      if (o.car) { removeOfficer(o); continue; }
+      resetWalker(o); o.hp = 70; o.fig.root.visible = true; continue;
+    }
+    const d = dist(o, player), chasing = state.wanted > 0 && d < 45;
+    let goal = null, pace = 0;
+    if (chasing) {
+      o.yaw = Math.atan2(player.x - o.x, player.z - o.z);
+      const reach = player.car ? 3.4 : 2;
+      if (d > reach - 0.4) { goal = player; pace = 6.5; }
+      if (d < reach && player.y < 1 && (!player.car || Math.abs(player.car.speed) < 3)) grabbing = true;
+      o.cool -= dt;
+      if (state.wanted > 1 && d < 25 && d > 3 && o.cool <= 0) { o.cool = rand(0.9, 1.8) - state.wanted * 0.1; audio.tone(200, 0.06, 0.05); hurt(player.car ? 2 : 4); }
+    } else if (o.car) {
+      if (dist(o, o.car) < 3 || dist(o, o.car) > 70 || !o.car.ai) {
+        if (o.car.ai) o.car.crew++;
+        o.car.out--; removeOfficer(o); continue;
+      }
+      o.yaw = Math.atan2(o.car.x - o.x, o.car.z - o.z); goal = o.car; pace = 5;
+    } else pace = o.speed;
+    const old = { x: o.x, z: o.z };
+    o.x += Math.sin(o.yaw) * pace * dt; o.z += Math.cos(o.yaw) * pace * dt;
+    const bumped = collide(o, 0.5);
+    if (inWater(o.x, o.z)) { Object.assign(o, old); o.yaw += Math.PI * rand(0.5, 1.5); }
+    else if (bumped && !goal) o.yaw += Math.PI * rand(0.5, 1.5);
+    if (player.car && Math.abs(player.car.speed) > 8 && dist(o, player) < 2.6) hitPerson(o, 80);
+    if (o.hp <= 0 || !people.includes(o)) continue;
+    o.fig.root.position.set(o.x, 0, o.z); o.fig.root.rotation.y = o.yaw;
+    animatePerson(o.fig, dt, pace * 1.8, chasing);
+  }
+  state.arrest = grabbing ? state.arrest + dt : 0;
+  if (grabbing) toast('AN OFFICER IS GRABBING YOU! GET AWAY!');
+  if (state.arrest > 1.6) arrested();
+}
+
+// ---------- court, jail and prison ----------
+function openScreen(id) {
+  state.over = true; release(); audio.mute(true);
+  $(id).classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function arrested() {
+  const stars = state.wanted;
+  state.court = { stars, fine: stars * 100 }; state.wanted = 0; state.arrest = 0;
+  leaveCar(); showCourt(); saveGame();
+}
+// jail: 10 seconds per unpaid $10. prison: 10 seconds per unpaid $1
+const sentenceFor = unpaid => unpaid >= 100 ? { seconds: unpaid * 10, place: 'PRISON' } : { seconds: Math.ceil(unpaid / 10) * 10, place: 'JAIL' };
+function showCourt() {
+  openScreen('courtScreen');
+  const { stars, fine } = state.court, most = Math.floor(Math.min(state.cash, fine) / 10) * 10;
+  $('judgeText').textContent = 'You were arrested with ' + stars + '★. Your fine is $' + fine + '. How much will you pay? Unpaid under $100 means jail: 10 seconds per $10. $100 or more means prison: 10 seconds per $1.';
+  Object.assign($('paySlider'), { max: most, value: most });
+  updateCourt();
+}
+function updateCourt() {
+  const paid = Number($('paySlider').value) || 0, unpaid = state.court.fine - paid, s = sentenceFor(unpaid);
+  $('payInfo').textContent = 'Paying $' + paid + ' of $' + state.court.fine + (unpaid ? ' · unpaid $' + unpaid : '');
+  $('verdictBtn').textContent = unpaid ? 'GO TO ' + s.place + ' (' + s.seconds + 's)' + (paid ? ' AND PAY $' + paid : '') : 'PAY $' + paid + ' AND WALK FREE';
+}
+function verdict(paid) {
+  if (!state.court) return;
+  paid = clamp(paid, 0, Math.min(state.cash, state.court.fine));
+  const unpaid = state.court.fine - paid;
+  addCash(-paid); state.court = null;
+  if (!unpaid) { walkFree(); return toast('FINE PAID. YOU ARE FREE.'); }
+  const s = sentenceFor(unpaid);
+  state.jail = { place: s.place, left: s.seconds, weapon: player.weapon }; enterJail(); saveGame();
+}
+// jail is a small cell block, prison is a big yard; both sit far outside the island
+const ARENAS = {
+  JAIL: { x: 1000, z: 0, half: 10, wall: 4, inmates: 3, hit: 5, floor: 0x3a4056 },
+  PRISON: { x: 1100, z: 0, half: 22, wall: 7, inmates: 8, hit: 7, floor: 0x4a4440 }
+};
+function buildArenas() {
+  Object.values(ARENAS).forEach(a => {
+    const { x, z, half: h, wall } = a, size = h * 2 + 2;
+    box(size, 1, size, lit(a.floor), x, -0.5, z);
+    [[x, z - h - 0.5, size, 1], [x, z + h + 0.5, size, 1], [x - h - 0.5, z, 1, size], [x + h + 0.5, z, 1, size]].forEach(([wx, wz, w, d]) => {
+      box(w, wall, d, lit(0x626b86), wx, wall / 2, wz);
+      box(w, 0.15, d, glow(0xffb02e), wx, wall, wz);
+      buildings.push({ minX: wx - w / 2, maxX: wx + w / 2, minZ: wz - d / 2, maxZ: wz + d / 2, h: wall });
+    });
+    for (let o = -h + 1; o < h; o += 1.4) box(0.12, wall - 0.5, 0.12, lit(0xaab4cc), x + o, (wall - 0.5) / 2, z - h + 0.4);
+    [-1, 1].forEach(s => {
+      box(3.5, 0.5, 1.2, lit(0x8a6a4a), x + s * (h - 2.5), 0.5, z + h - 2);
+      halo(0xfff0c0, 7, x + s * (h - 0.5), wall + 0.8, z);
+      pool(0xffd9a0, h * 1.6, h * 1.6, x + s * h * 0.35, 0.06, z);
+    });
+  });
+}
+const inmates = () => people.filter(p => p.inmate);
+function clearInmates() { inmates().forEach(removeOfficer); }
+function enterJail() {
+  const j = state.jail, a = ARENAS[j.place];
+  clearInmates(); leaveCar(); release(); endMission();
+  state.over = false; state.wanted = 0;
+  $('courtScreen').classList.add('hidden');
+  Object.assign(player, { x: a.x, z: a.z + a.half - 4, y: 0, vy: 0, weapon: 0, armor: 0, hp: Math.max(player.hp, 60), yaw: Math.PI });
+  Object.assign(state, { yaw: 0, pitch: 0.55, zoom: 9 });
+  for (let i = 0; i < a.inmates; i++) {
+    const fig = makePerson(0xff7a1a, 0xd95f0e), x = a.x + rand(-a.half + 2, a.half - 2), z = a.z + rand(-a.half + 2, 0);
+    fig.root.position.set(x, 0, z);
+    people.push({ inmate: true, fig, x, z, yaw: 0, hp: 75, cool: rand(1.5, 3), speed: rand(2.5, 4.2), down: 0, swing: 0 });
+  }
+  $('map').classList.add('hidden'); beacon.visible = false;
+  audio.mute(false); lockMouse();
+  toast('WELCOME TO ' + j.place + '. NO GUNS. WATCH YOUR BACK.');
+}
+function updateInmates(dt) {
+  const a = ARENAS[state.jail.place];
+  for (const p of inmates()) {
+    if (p.hp <= 0) {
+      p.down -= dt;
+      if (p.down <= 0) { p.hp = 75; p.cool = 1.5; p.fig.root.rotation.x = 0; p.fig.root.position.y = 0; }
+      continue;
+    }
+    const d = dist(p, player);
+    p.cool -= dt; p.swing -= dt; p.yaw = Math.atan2(player.x - p.x, player.z - p.z);
+    const walk = d > 1.6 ? p.speed : 0;
+    p.x += Math.sin(p.yaw) * walk * dt; p.z += Math.cos(p.yaw) * walk * dt;
+    // keep inmates from stacking on top of each other
+    inmates().forEach(o => { const g = dist(o, p); if (o !== p && o.hp > 0 && g < 1.1 && g > 0.01) { p.x += (p.x - o.x) / g * dt * 2; p.z += (p.z - o.z) / g * dt * 2; } });
+    collide(p, 0.5);
+    if (d < 1.9 && p.cool <= 0 && player.y < 1) { p.cool = rand(1.2, 2.4); p.swing = 0.25; audio.tone(95, 0.09, 0.09); hurt(a.hit); }
+    p.fig.root.position.set(p.x, 0, p.z); p.fig.root.rotation.y = p.yaw;
+    animatePerson(p.fig, dt, walk * 1.8, p.swing > 0);
+  }
+}
+function updateSentence(dt) {
+  const j = state.jail;
+  updatePlayer(dt); updateInmates(dt); updateThings(dt);
+  j.left = Math.max(0, j.left - dt);
+  if (!j.left) { walkFree(); toast('SENTENCE SERVED. YOU ARE FREE.'); }
+}
+function walkFree() {
+  clearInmates(); $('map').classList.remove('hidden'); beacon.visible = true;
+  if (state.jail) player.weapon = state.jail.weapon ?? 1;
+  state.jail = state.court = null;
+  $('courtScreen').classList.add('hidden');
+  respawn(); updateHud(); saveGame();
+}
+$('paySlider').addEventListener('input', updateCourt);
 
 // ---------- collisions and effects ----------
 function collide(e, r) {
@@ -563,8 +763,12 @@ function burst(x, y, z, color, n) {
 function wreck(car) {
   burst(car.x, 1, car.z, 0xff8a2a, 30); audio.tone(48, 0.6, 0.2, 'sawtooth');
   if (player.car === car) { leaveCar(); player.x = car.x; player.z = car.z; hurt(45); }
-  else { addCash(100); crime(car.x, car.z, 2); }
+  else if (!(car.type === 'patrol' && car.crew)) { addCash(100); crime(car.x, car.z, 2); }
+  const killed = car.type === 'patrol' && car.ai ? car.crew : 0;
+  car.crew = 0;
+  if (car.type === 'patrol') { people.filter(p => p.cop && p.car === car).forEach(p => { p.car = null; resetBeat(p); }); car.out = 0; car.crew = 2; }
   car.hp = car.maxHp; car.ai = true; car.speed = 0; placeTraffic(car);
+  if (killed) policeDown(killed);
 }
 function damageCar(car, n) { car.hp -= n; if (car.hp <= 0) wreck(car); }
 
@@ -611,6 +815,19 @@ function aimPoint() {
 }
 function hitPerson(p, dmg, head) {
   if (head) { dmg = p.hp; burst(p.x, 2.25, p.z, 0xff2448, 12); toast('HEADSHOT!'); audio.tone(980, 0.18, 0.12, 'triangle'); }
+  if (p.inmate) {
+    p.hp -= dmg; p.cool = Math.max(p.cool, 0.6); burst(p.x, 1.6, p.z, 0xffc83d, 5);
+    if (p.hp <= 0) { p.down = 8; p.fig.root.rotation.x = -1.5; p.fig.root.position.y = 0.4; toast('KNOCKOUT!'); }
+    return;
+  }
+  if (p.cop) {
+    p.hp -= dmg; burst(p.x, 1.5, p.z, 0xffc83d, 5);
+    if (p.hp > 0) { if (!state.wanted) addWanted(1); return; }
+    p.fig.root.visible = false; p.down = p.car ? 3 : 40;
+    if (p.car) p.car.out--;
+    addPickup('ammo', p.x, p.z, true);
+    return policeDown(1);
+  }
   p.hp -= dmg; p.flee = 8; p.yaw = Math.atan2(p.x - player.x, p.z - player.z);
   burst(p.x, 1.5, p.z, 0xffc83d, 5); crime(p.x, p.z);
   if (p.hp <= 0) { addPickup('cash', p.x, p.z, true); p.fig.root.visible = false; p.down = 12; }
@@ -674,7 +891,7 @@ function updatePlayer(dt) {
   collide(player, 0.6);
   if (player.y === 0) {
     if (inWater(player.x, player.z)) { burst(player.x, -1, player.z, 0x7fe9ff, 15); Object.assign(player, player.safe); toast('SPLASH! YOU SWAM BACK'); hurt(10); }
-    else if (nearRoad(player.x) || nearRoad(player.z)) player.safe = { x: player.x, z: player.z };
+    else if (!state.jail && (nearRoad(player.x) || nearRoad(player.z))) player.safe = { x: player.x, z: player.z };
   }
   if (player.fire || keys.Fire) attack();
   if (keys.Fire || player.fire) player.yaw = state.yaw + Math.PI;
@@ -715,13 +932,16 @@ function updateCars(dt) {
   for (const c of cars) {
     if (c === player.car) drive(c, dt);
     else if (c.ai) {
-      const chasing = c.type === 'patrol' && state.wanted > 0 && dist(c, player) < 100;
-      if (chasing) {
+      if (c.type === 'patrol' && (c.out > 0 || !c.crew)) {
+        c.speed = 0;
+        if (!c.out && !c.crew) { c.empty = (c.empty || 0) + dt; if (c.empty > 30 && dist(c, player) > 90) { c.empty = 0; c.crew = 2; placeTraffic(c); } }
+        c.chased = true;
+      } else if (c.type === 'patrol' && state.wanted > 0 && dist(c, player) < 100) {
         c.chased = true;
         c.yaw += clamp(angleDiff(Math.atan2(player.x - c.x, player.z - c.z), c.yaw), -2.5 * dt, 2.5 * dt);
-        const goal = dist(c, player) < 5 ? 0 : 18 + state.wanted * 4;
+        const goal = dist(c, player) < 11 ? 0 : 18 + state.wanted * 4;
+        if (dist(c, player) < 15 && Math.abs(c.speed) < 6 && (!player.car || Math.abs(player.car.speed) < 8)) deploy(c);
         c.speed += clamp(goal - c.speed, -45 * dt, 20 * dt);
-        if (dist(c, player) < 30 && state.wanted > 1 && Math.random() < dt * 0.25 * state.wanted) { audio.tone(200, 0.06, 0.04); hurt(player.car ? 2 : 5); }
       } else {
         if (c.chased) {
           c.chased = false;
@@ -744,7 +964,7 @@ function updateCars(dt) {
       const d = dist(c, player.car) || 1, nx = (c.x - player.car.x) / d, nz = (c.z - player.car.z) / d;
       c.x += nx * (3.4 - d); c.z += nz * (3.4 - d);
       const impact = Math.abs(player.car.speed);
-      if (impact > 15) { player.car.speed *= 0.55; damageCar(player.car, 8); if (player.car) damageCar(c, impact); if (c.type === 'patrol' && !state.wanted) addWanted(1); }
+      if (impact > 15) { player.car.speed *= 0.55; damageCar(player.car, 8); if (player.car) damageCar(c, impact); if (c.type === 'patrol' && c.crew && !state.wanted) addWanted(1); }
     }
     c.root.position.set(c.x, c.y, c.z); c.root.rotation.y = c.yaw;
     c.wheels.forEach(w => { w.rotation.x += c.speed * dt * 2; });
@@ -757,6 +977,7 @@ function updateCars(dt) {
 }
 function updatePeople(dt) {
   for (const p of people) {
+    if (p.cop || p.inmate) continue;
     if (p.hp <= 0) { p.down -= dt; if (p.down <= 0) { resetWalker(p); p.fig.root.visible = true; } continue; }
     p.flee = Math.max(0, p.flee - dt);
     const sp = p.speed * (p.flee ? 2.5 : 1), old = { x: p.x, z: p.z };
@@ -769,7 +990,7 @@ function updatePeople(dt) {
 }
 function updateLaw(dt) {
   if (!state.wanted) { state.arrest = 0; return; }
-  const patrols = cars.filter(c => c.type === 'patrol' && c.ai);
+  const patrols = cars.filter(c => c.type === 'patrol' && c.ai && c.crew > 0);
   // send in backup from out of sight
   const closeCount = patrols.filter(c => dist(c, player) < 100).length;
   state.backup = (state.backup || 0) - dt;
@@ -781,12 +1002,9 @@ function updateLaw(dt) {
       far.x = p.x; far.z = p.z; far.speed = 0; far.yaw = Math.atan2(player.x - p.x, player.z - p.z); far.chased = true;
     }
   }
-  const seen = patrols.some(c => dist(c, player) < 60);
+  const seen = patrols.some(c => dist(c, player) < 60) || officers().some(o => dist(o, player) < 40);
   state.calm = seen ? 0 : state.calm + dt;
   if (state.calm > 9) { state.calm = 0; state.wanted--; toast(state.wanted ? 'LOSING THEM…' : 'YOU ESCAPED'); }
-  const cornered = patrols.some(c => dist(c, player) < 6) && (!player.car || Math.abs(player.car.speed) < 3);
-  state.arrest = cornered ? state.arrest + dt : 0;
-  if (state.arrest > 2.5) { const fine = state.wanted * 100; gameOver('DETAINED', 'The Tide Patrol let you go after a $' + fine + ' fine (' + state.wanted + '★).', fine); }
 }
 function updateThings(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
@@ -861,11 +1079,13 @@ function updateHud() {
   $('armorBar').style.width = clamp(player.armor, 0, 100) + '%';
   const t = !player.car && player.weapon > 0 && aimPoint();
   $('crosshair').style.color = t && people.some(p => p.hp > 0 && zone(p, t.x, t.y, t.z) === 'head') ? '#ff2448' : '#7ff3ff';
+  $('dark').classList.toggle('hidden', !state.dark); $('darkCount').textContent = state.dark + 'x';
   starEls.forEach((s, i) => s.classList.toggle('on', i < state.wanted));
   const w = WEAPONS[player.weapon];
   $('weaponName').textContent = w.name; $('ammo').textContent = w.ammo === undefined ? '∞' : w.ammo;
   if (player.car) $('carBar').style.width = clamp(player.car.hp / player.car.maxHp * 100, 0, 100) + '%';
   const m = state.mission;
+  if (state.jail) { const t = Math.ceil(state.jail.left); $('missionTitle').textContent = state.jail.place; $('missionText').textContent = 'Survive your sentence. Click to punch.'; $('missionTimer').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' left'; return; }
   $('missionTitle').textContent = m ? m.title : 'FREE ROAM';
   $('missionText').textContent = m ? m.text : 'Enter the pink beacon to start a job.';
   const meters = Math.round(Math.hypot(beacon.position.x - player.x, beacon.position.z - player.z));
@@ -884,6 +1104,7 @@ function drawMap() {
   ROADS.forEach(r => { map.fillRect(r - 6, -328, 12, 656); map.fillRect(-328, r - 6, 656, 12); });
   const dot = (x, z, color, r) => { map.fillStyle = color; map.beginPath(); map.arc(x, z, r, 0, 7); map.fill(); };
   cars.forEach(c => { if (c !== player.car) dot(c.x, c.z, c.type === 'patrol' ? '#35a0ff' : '#c8d2ea', 4); });
+  officers().forEach(o => dot(o.x, o.z, '#35a0ff', 3));
   pickups.forEach(p => { if (p.wait <= 0) dot(p.x, p.z, '#4dff9a', 3); });
   const dx = beacon.position.x - player.x, dz = beacon.position.z - player.z, f = Math.min(1, 120 / (Math.hypot(dx, dz) || 1));
   dot(player.x + dx * f, player.z + dz * f, '#ff2e93', 9);
@@ -905,7 +1126,7 @@ function setPause(p) {
   state.paused = p; release(); audio.mute(p); $('pauseScreen').classList.toggle('hidden', !p);
   if (p) { if (document.pointerLockElement) document.exitPointerLock(); } else lockMouse();
 }
-function setWeapon(i) { player.weapon = i % WEAPONS.length; }
+function setWeapon(i) { if (state.jail) return toast('NO GUNS IN ' + state.jail.place); player.weapon = i % WEAPONS.length; }
 addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); return zoomBy(e.code.includes('Minus') || e.code.includes('Subtract') ? 1.25 : 0.8); }
@@ -986,14 +1207,18 @@ click('radioBtn', () => audio.cycle());
 click('weaponBtn', () => setWeapon(player.weapon + 1));
 click('pauseBtn', () => setPause(true));
 click('resumeBtn', () => setPause(false));
-click('restartBtn', () => { addCash(-100); respawn(); });
+click('restartBtn', () => { if (state.jail) { setPause(false); return toast('NO LEAVING BEFORE YOUR TIME IS UP'); } addCash(-100); respawn(); });
 click('respawnBtn', respawn);
+click('verdictBtn', () => verdict(Number($('paySlider').value) || 0));
+click('jailBtn', () => verdict(0));
 click('playBtn', () => {
   audio.init();
   const d = readSave();
   if (!d) return openCreator(true);
   loadGame(d); state.running = true; audio.mute(false);
   $('startScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
+  if (state.court) return showCourt();
+  if (state.jail) return enterJail();
   lockMouse(); toast('WELCOME BACK, ' + look.name.toUpperCase());
 });
 click('newBtn', () => {
@@ -1179,10 +1404,10 @@ function studioFrame(dt) {
 const SAVE_KEY = 'neonTideSave';
 function readSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.look ? d : null; } catch (e) { return null; } }
 function saveGame(say) {
-  if (!state.running || state.over) return false;
+  if (!state.running || (state.over && !state.court && !state.jail)) return false;
   const spot = player.car ? player.safe : (inWater(player.x, player.z) || player.y > 0 ? player.safe : player);
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ look, cash: state.cash, jobs: state.jobs, wanted: state.wanted, x: spot.x, z: spot.z,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ look, dark: state.dark, court: state.court, jail: state.jail, cash: state.cash, jobs: state.jobs, wanted: state.wanted, x: spot.x, z: spot.z,
       hp: player.hp, armor: player.armor, weapon: player.weapon, ammo: [WEAPONS[1].ammo, WEAPONS[2].ammo],
       car: player.car ? player.car.type : null, zoom: state.zoom, yaw: state.yaw, station: audio.station }));
     if (say) toast('GAME SAVED');
@@ -1192,7 +1417,7 @@ function saveGame(say) {
 function loadGame(d) {
   const num = (v, f) => Number.isFinite(v) ? v : f;
   look = { ...DEFAULT_LOOK, ...d.look }; dressHero();
-  Object.assign(state, { cash: num(d.cash, 500), jobs: num(d.jobs, 0), wanted: num(d.wanted, 0), zoom: num(d.zoom, 9), zoomNow: num(d.zoom, 9), yaw: num(d.yaw, Math.PI) });
+  Object.assign(state, { dark: num(d.dark, 0), court: d.court || null, jail: d.jail || null, cash: num(d.cash, 500), jobs: num(d.jobs, 0), wanted: num(d.wanted, 0), zoom: num(d.zoom, 9), zoomNow: num(d.zoom, 9), yaw: num(d.yaw, Math.PI) });
   Object.assign(player, { x: num(d.x, 4), z: num(d.z, 28), hp: Math.max(1, num(d.hp, 100)), armor: num(d.armor, 50), weapon: num(d.weapon, 1) % 3 });
   player.safe = { x: player.x, z: player.z };
   if (d.ammo) { WEAPONS[1].ammo = num(d.ammo[0], 60); WEAPONS[2].ammo = num(d.ammo[1], 120); }
@@ -1217,12 +1442,14 @@ function choose(e) {
 
 // ---------- start ----------
 buildCity();
+buildArenas();
 makeCar('sport', 4, 32.5, 0, false);
-for (let i = 0; i < 26; i++) {
-  const c = makeCar(['sedan', 'cab', 'sedan', 'sport', 'patrol'][i % 5], 0, 0, 0, true);
+for (let i = 0; i < 36; i++) {
+  const c = makeCar(['sedan', 'patrol', 'cab', 'sport', 'patrol', 'sedan'][i % 6], 0, 0, 0, true);
   placeTraffic(c);
 }
 for (let i = 0; i < 70; i++) makeWalker();
+for (let i = 0; i < 22; i++) resetBeat(makeOfficer(0, 0, null));
 ['cash', 'health', 'armor', 'ammo'].forEach(type => {
   for (let i = 0; i < 7; i++) { const p = roadPoint(player, 30, 450); addPickup(type, p.x + 5, p.z + 5); }
 });
@@ -1241,10 +1468,13 @@ function frame(now) {
   else if (!state.running) {
     camera.position.set(Math.cos(now * 0.0001) * 190, 85, Math.sin(now * 0.0001) * 190);
     camera.lookAt(0, 0, 0);
+  } else if (!state.paused && !state.over && state.jail) {
+    state.time += dt; state.lookIdle += dt; player.cool -= dt;
+    updateSentence(dt); audio.mute(false); updateCamera(dt); updateHud();
   } else if (!state.paused && !state.over) {
     state.time += dt; state.lookIdle += dt; player.cool -= dt;
     if (!player.car) updatePlayer(dt);
-    updateCars(dt); updatePeople(dt);
+    updateCars(dt); updatePeople(dt); if (!state.over) updateOfficers(dt);
     if (!state.over) { updateThings(dt); updateMission(dt); updateLaw(dt); }
     updateCamera(dt); updateHud(); drawMap();
   }

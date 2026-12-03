@@ -83,3 +83,8 @@ input[type=range] { width: 100%; accent-color: #ff2e93; }
   .sheet { top: 45%; left: 8px; right: 8px; bottom: 8px; width: auto; padding: 10px; gap: 7px; }
   .sheet h2, .hint { display: none; }
 }
+
+#dark { font: 900 18px Orbitron, sans-serif; color: #d6b3ff; text-shadow: 0 0 8px #7a1cff; }
+#dark span { color: #12001f; font-size: 26px; -webkit-text-stroke: 1px #b36bff; }
+#paySlider { touch-action: none; }
+#courtScreen { background: rgba(5, 8, 20, .93); }
