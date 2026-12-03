@@ -57,3 +57,29 @@ h2 { font-size: 38px; color: #7ff3ff; }
 .big { padding: 14px 30px; border-radius: 14px; font-weight: 900; background: linear-gradient(90deg, #ff2e93, #7a3cff); box-shadow: 0 0 22px #ff2e9388; }
 .big:hover { filter: brightness(1.2); }
 .big.alt { background: #1c2748; box-shadow: none; }
+
+html, body { touch-action: none; overscroll-behavior: none; }
+.screen, #options { touch-action: pan-y; }
+.card h2 + .big { margin-top: 4px; }
+#creator { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+.sheet { pointer-events: auto; position: absolute; top: 12px; right: 12px; bottom: 12px; width: min(440px, 46vw); display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: rgba(10, 18, 40, .92); border: 1px solid #25e6ff55; }
+.sheet h2 { font-size: 20px; }
+#charName { font: 700 18px Rajdhani, sans-serif; color: #fff; background: #151f3f; border: 1px solid #ffffff33; border-radius: 10px; padding: 8px 12px; user-select: text; -webkit-user-select: text; }
+#tabs { display: flex; gap: 4px; }
+#tabs button, .chip { background: #1c2748; border-radius: 8px; padding: 7px 10px; font-weight: 700; }
+#tabs button { flex: 1; padding: 8px 2px; }
+#tabs button.on, .chip.on { background: #ff2e93; }
+#options { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 4px; }
+.opt label { display: block; color: #7ff3ff; font-weight: 700; margin-bottom: 5px; letter-spacing: 1px; }
+.opt > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.swatch { width: 28px; height: 28px; border-radius: 7px; border: 2px solid #ffffff33; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px #ff2e93; }
+input[type=color] { width: 42px; height: 30px; background: none; border: 0; cursor: pointer; }
+input[type=range] { width: 100%; accent-color: #ff2e93; }
+.row { display: flex; gap: 8px; }
+.row .big { flex: 1; padding: 12px 4px; font-size: 12px; }
+.hint { position: absolute; left: 16px; bottom: 16px; color: #cfe; }
+@media (max-width: 760px), (orientation: portrait) {
+  .sheet { top: 45%; left: 8px; right: 8px; bottom: 8px; width: auto; padding: 10px; gap: 7px; }
+  .sheet h2, .hint { display: none; }
+}

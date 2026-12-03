@@ -475,11 +475,8 @@ const WEAPONS = [
   { name: 'PISTOL', rate: 0.28, dmg: 34, ammo: 60 },
   { name: 'SMG', rate: 0.1, dmg: 17, ammo: 120 }
 ];
-let savedCash = 500;
-try { const s = Number(localStorage.getItem('neonTideCash')); if (s > 0) savedCash = s; } catch (e) { /* storage unavailable */ }
-const state = { running: false, paused: false, over: false, time: 0, cash: savedCash, wanted: 0, calm: 0, arrest: 0, yaw: Math.PI, pitch: 0.3, zoom: 9, lookIdle: 9, mission: null, jobs: 0 };
+const state = { running: false, paused: false, over: false, time: 0, cash: 500, wanted: 0, calm: 0, arrest: 0, yaw: Math.PI, pitch: 0.3, zoom: 9, zoomNow: 9, aim: false, creating: false, lookIdle: 9, mission: null, jobs: 0 };
 const player = { x: 4, z: 28, y: 0, vy: 0, yaw: 0, hp: 100, armor: 50, weapon: 1, cool: 0, car: null, safe: { x: 4, z: 28 } };
-const hero = makePerson(0x25e6ff, 0x111830, 0xffe0c8);
 
 let toastTimer;
 function toast(text) {
@@ -488,13 +485,13 @@ function toast(text) {
 }
 function addCash(n) {
   state.cash = Math.max(0, state.cash + n);
-  try { localStorage.setItem('neonTideCash', state.cash); } catch (e) { /* storage unavailable */ }
 }
 function addWanted(n) {
   state.wanted = Math.min(5, state.wanted + n); state.calm = 0;
   toast('TIDE PATROL ALERTED ' + '★'.repeat(state.wanted));
 }
-const witnessed = (x, z) => people.some(p => p.hp > 0 && Math.hypot(p.x - x, p.z - z) < 18) || cars.some(c => c.type === 'patrol' && Math.hypot(c.x - x, c.z - z) < 30);
+const ALERT_RADIUS = 14;
+const witnessed = (x, z) => cars.some(c => c.type === 'patrol' && c.ai && Math.hypot(c.x - x, c.z - z) < ALERT_RADIUS);
 function crime(x, z, n = 1) { if (witnessed(x, z)) addWanted(n); }
 
 function hurt(n) {
@@ -502,7 +499,7 @@ function hurt(n) {
   const soak = Math.min(player.armor, n * 0.7);
   player.armor -= soak; player.hp -= n - soak;
   $('damage').style.opacity = 0.7; setTimeout(() => { $('damage').style.opacity = 0; }, 120);
-  if (player.hp <= 0) gameOver('FLATLINED', 'The harbor clinic patched you up. Bill: $200.', 200);
+  if (player.hp <= 0) { const bill = 50 + state.wanted * 50; gameOver('FLATLINED', 'The harbor clinic patched you up. Bill: $' + bill + '.', bill); }
 }
 function gameOver(title, text, fee) {
   state.over = true; audio.mute(true); addCash(-fee); updateHud();
@@ -585,12 +582,35 @@ function attack() {
   }
   w.ammo--; audio.tone(player.weapon === 2 ? 260 : 180, 0.08, 0.07);
   // aim along the camera ray so shots go toward the crosshair
-  const aimX = player.x - Math.sin(state.yaw) * 45, aimZ = player.z - Math.cos(state.yaw) * 45;
-  const a = Math.atan2(aimX - player.x, aimZ - player.z) + rand(-0.02, 0.02) * player.weapon;
+  const t = aimPoint(), from = { x: player.x - Math.sin(state.yaw), y: player.y + 1.8, z: player.z - Math.cos(state.yaw) };
+  const spread = player.weapon === 2 ? 0.025 : state.aim || keys.KeyZ ? 0 : 0.006;
+  const a = Math.atan2(t.x - from.x, t.z - from.z) + rand(-spread, spread);
+  const rise = Math.atan2(t.y - from.y, Math.hypot(t.x - from.x, t.z - from.z)) + rand(-spread, spread);
   const m = new THREE.Mesh(bulletGeo, glow(0xfff3a0)); scene.add(m);
-  bullets.push({ m, x: player.x + Math.sin(a), z: player.z + Math.cos(a), y: player.y + 1.5, vx: Math.sin(a) * 120, vz: Math.cos(a) * 120, life: 0.8, dmg: w.dmg });
+  bullets.push({ m, x: from.x, y: from.y, z: from.z, vx: Math.sin(a) * Math.cos(rise) * 120, vy: Math.sin(rise) * 120, vz: Math.cos(a) * Math.cos(rise) * 120, life: 0.8, dmg: w.dmg });
 }
-function hitPerson(p, dmg) {
+const inBuilding = (x, y, z) => buildings.some(o => y < o.h && x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ);
+// which part of a person is at this spot: 'head', 'body' or nothing
+function zone(p, x, y, z) {
+  const d = Math.hypot(p.x - x, p.z - z);
+  if (y >= 1.95 && y <= 2.75) return d < 0.45 ? 'head' : null;
+  return y > 0 && y < 1.95 && d < 0.7 ? 'body' : null;
+}
+// the first thing under the crosshair
+const view = { x: 0, y: 0, z: 1 };
+function setView(x, y, z) { const n = Math.hypot(x, y, z) || 1; view.x = x / n; view.y = y / n; view.z = z / n; }
+function aimPoint() {
+  const o = camera.position, near = people.filter(p => p.hp > 0 && dist(p, player) < 110);
+  const start = Math.max(0.5, Math.hypot(o.x - player.x, o.z - player.z) + 1);
+  let x, y, z;
+  for (let d = start; d < 110; d += 0.25) {
+    x = o.x + view.x * d; y = o.y + view.y * d; z = o.z + view.z * d;
+    if (y <= 0 || near.some(p => zone(p, x, y, z)) || inBuilding(x, y, z)) break;
+  }
+  return { x, y, z };
+}
+function hitPerson(p, dmg, head) {
+  if (head) { dmg = p.hp; burst(p.x, 2.25, p.z, 0xff2448, 12); toast('HEADSHOT!'); audio.tone(980, 0.18, 0.12, 'triangle'); }
   p.hp -= dmg; p.flee = 8; p.yaw = Math.atan2(p.x - player.x, p.z - player.z);
   burst(p.x, 1.5, p.z, 0xffc83d, 5); crime(p.x, p.z);
   if (p.hp <= 0) { addPickup('cash', p.x, p.z, true); p.fig.root.visible = false; p.down = 12; }
@@ -766,18 +786,19 @@ function updateLaw(dt) {
   if (state.calm > 9) { state.calm = 0; state.wanted--; toast(state.wanted ? 'LOSING THEM…' : 'YOU ESCAPED'); }
   const cornered = patrols.some(c => dist(c, player) < 6) && (!player.car || Math.abs(player.car.speed) < 3);
   state.arrest = cornered ? state.arrest + dt : 0;
-  if (state.arrest > 2.5) gameOver('DETAINED', 'The Tide Patrol let you go after a $300 fine.', 300);
+  if (state.arrest > 2.5) { const fine = state.wanted * 100; gameOver('DETAINED', 'The Tide Patrol let you go after a $' + fine + ' fine (' + state.wanted + '★).', fine); }
 }
 function updateThings(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i]; let hit = false;
-    for (let s = 0; s < 3 && !hit; s++) {
-      b.x += b.vx * dt / 3; b.z += b.vz * dt / 3;
-      const p = people.find(o => o.hp > 0 && dist(o, b) < 0.9);
-      const c = !p && cars.find(o => dist(o, b) < 2);
-      if (p) { hitPerson(p, b.dmg); hit = true; }
-      else if (c) { if (c.type === 'patrol' && !state.wanted) addWanted(1); burst(b.x, b.y, b.z, 0xfff3a0, 3); damageCar(c, b.dmg); hit = true; }
-      else if (buildings.some(o => b.x > o.minX && b.x < o.maxX && b.z > o.minZ && b.z < o.maxZ)) hit = true;
+    const near = people.filter(o => o.hp > 0 && dist(o, b) < 10);
+    for (let s = 0; s < 24 && !hit; s++) {
+      b.x += b.vx * dt / 24; b.y += b.vy * dt / 24; b.z += b.vz * dt / 24;
+      const p = near.find(o => zone(o, b.x, b.y, b.z));
+      const c = !p && b.y < 2.1 && cars.find(o => o !== player.car && dist(o, b) < 2);
+      if (p) { hitPerson(p, b.dmg, zone(p, b.x, b.y, b.z) === 'head'); hit = true; }
+      else if (c) { if (c.type === 'patrol' && !state.wanted) crime(c.x, c.z); burst(b.x, b.y, b.z, 0xfff3a0, 3); damageCar(c, b.dmg); hit = true; }
+      else if (b.y <= 0 || inBuilding(b.x, b.y, b.z)) hit = true;
     }
     b.life -= dt; b.m.position.set(b.x, b.y, b.z);
     if (hit || b.life <= 0) { scene.remove(b.m); bullets.splice(i, 1); }
@@ -803,7 +824,20 @@ function updateThings(dt) {
   }
 }
 function updateCamera(dt) {
-  const ty = player.y + 2.4, want = state.zoom + (player.car ? 3 + Math.abs(player.car.speed) * 0.05 : 0);
+  const ease = 1 - Math.exp(-dt * 10);
+  state.zoomNow += (state.zoom - state.zoomNow) * ease;
+  const aiming = state.aim || keys.KeyZ, fov = aiming ? 28 : 65;
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * ease; camera.updateProjectionMatrix(); }
+  const first = !player.car && state.zoomNow < 2.6;
+  hero.root.visible = !player.car && !first;
+  if (first) {
+    const eye = player.y + 2.25 * look.height / 100, p = state.pitch - 0.3;
+    camera.position.set(player.x - Math.sin(state.yaw) * 0.35, eye, player.z - Math.cos(state.yaw) * 0.35);
+    setView(-Math.sin(state.yaw) * Math.cos(p), -Math.sin(p), -Math.cos(state.yaw) * Math.cos(p));
+    camera.lookAt(camera.position.x + view.x * 10, eye + view.y * 10, camera.position.z + view.z * 10);
+    return;
+  }
+  const ty = player.y + 2.4, want = Math.max(player.car ? 6 : 2.5, state.zoomNow) + (player.car ? 3 + Math.abs(player.car.speed) * 0.05 : 0);
   const cp = Math.cos(state.pitch);
   let d = 1;
   // pull the camera in if a building is in the way
@@ -815,6 +849,7 @@ function updateCamera(dt) {
   camera.position.set(player.x + Math.sin(state.yaw) * cp * d, ty + Math.sin(state.pitch) * d, player.z + Math.cos(state.yaw) * cp * d);
   // look slightly above the player so the crosshair stays clear of the character
   camera.lookAt(player.x, ty + 0.8, player.z);
+  setView(player.x - camera.position.x, ty + 0.8 - camera.position.y, player.z - camera.position.z);
 }
 
 // ---------- HUD ----------
@@ -824,6 +859,8 @@ function updateHud() {
   $('cash').textContent = '$' + Math.floor(state.cash);
   $('healthBar').style.width = clamp(player.hp, 0, 100) + '%';
   $('armorBar').style.width = clamp(player.armor, 0, 100) + '%';
+  const t = !player.car && player.weapon > 0 && aimPoint();
+  $('crosshair').style.color = t && people.some(p => p.hp > 0 && zone(p, t.x, t.y, t.z) === 'head') ? '#ff2448' : '#7ff3ff';
   starEls.forEach((s, i) => s.classList.toggle('on', i < state.wanted));
   const w = WEAPONS[player.weapon];
   $('weaponName').textContent = w.name; $('ammo').textContent = w.ammo === undefined ? '∞' : w.ammo;
@@ -862,7 +899,7 @@ function lockMouse() {
   if (touchDevice || !renderer.domElement.requestPointerLock) return;
   try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* drag to look instead */ }
 }
-function release() { Object.keys(keys).forEach(k => { keys[k] = false; }); player.fire = false; }
+function release() { Object.keys(keys).forEach(k => { keys[k] = false; }); player.fire = false; state.aim = false; }
 function setPause(p) {
   if (!state.running || state.over) return;
   state.paused = p; release(); audio.mute(p); $('pauseScreen').classList.toggle('hidden', !p);
@@ -871,39 +908,67 @@ function setPause(p) {
 function setWeapon(i) { player.weapon = i % WEAPONS.length; }
 addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (!state.running || state.over) return;
+  if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(e.code)) { e.preventDefault(); return zoomBy(e.code.includes('Minus') || e.code.includes('Subtract') ? 1.25 : 0.8); }
+  if (!state.running || state.over || state.creating) return;
   if (e.code === 'KeyP' && !e.repeat) return setPause(!state.paused);
   if (state.paused) return;
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyE' || e.code === 'KeyF') useCar();
   if (e.code === 'KeyR') audio.cycle();
+  if (e.code === 'KeyK') saveGame(true);
+  if (e.code === 'Equal') zoomBy(0.75);
+  if (e.code === 'Minus') zoomBy(1.33);
   if (['KeyQ', 'ArrowRight', 'ArrowUp'].includes(e.code)) setWeapon(player.weapon + 1);
   if (['ArrowLeft', 'ArrowDown'].includes(e.code)) setWeapon(player.weapon + WEAPONS.length - 1);
   if (/^Digit[123]$/.test(e.code)) setWeapon(Number(e.code.slice(5)) - 1);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', release);
-let drag = null;
+let drag = null, pinch = 0;
+const fingers = new Map();
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+function zoomBy(f) { state.zoom = clamp(state.zoom * f, 2, 28); if (state.zoom > 2.6) state.pitch = Math.max(-0.15, state.pitch); }
 const canvas = renderer.domElement;
-function look(dx, dy) {
-  state.yaw -= dx * 0.0028; state.pitch = clamp(state.pitch + dy * 0.0022, 0.05, 1.1); state.lookIdle = 0;
+function turnView(dx, dy) {
+  const k = camera.fov / 65 || 1;
+  state.yaw -= dx * 0.0028 * k; state.pitch = clamp(state.pitch + dy * 0.0022 * k, state.zoom < 2.6 ? -0.6 : -0.15, 1.1); state.lookIdle = 0;
 }
 canvas.addEventListener('pointerdown', e => {
   audio.init();
   if (e.pointerType === 'mouse') {
     if (document.pointerLockElement !== canvas) lockMouse();
     if (e.button === 0) player.fire = true;
+    if (e.button === 2) state.aim = true;
+  } else {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { drag = null; pinch = spread(); return; }
   }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
-addEventListener('pointerup', e => { if (e.pointerType === 'mouse') player.fire = false; if (drag && drag.id === e.pointerId) drag = null; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('pointercancel', e => { fingers.delete(e.pointerId); drag = null; });
+addEventListener('pointerup', e => { fingers.delete(e.pointerId); if (e.pointerType === 'mouse') { if (e.button === 2) state.aim = false; else player.fire = false; } if (drag && drag.id === e.pointerId) drag = null; });
 addEventListener('pointermove', e => {
+  if (state.creating) { if (drag && drag.id === e.pointerId) { spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; } return; }
   if (!state.running || state.paused) return;
-  if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
-  else if (drag && drag.id === e.pointerId) { look((e.clientX - drag.x) * 1.8, (e.clientY - drag.y) * 1.8); drag.x = e.clientX; drag.y = e.clientY; }
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { const s = spread(); if (s > 10) zoomBy(pinch / s); pinch = s; return; }
+  }
+  if (document.pointerLockElement === canvas) turnView(e.movementX, e.movementY);
+  else if (drag && drag.id === e.pointerId) { turnView((e.clientX - drag.x) * 1.8, (e.clientY - drag.y) * 1.8); drag.x = e.clientX; drag.y = e.clientY; }
 });
-addEventListener('wheel', e => { state.zoom = clamp(state.zoom + e.deltaY * 0.005, 6, 18); });
+// the wheel and pinch move the game camera; the page itself must never scale
+addEventListener('wheel', e => {
+  if (e.ctrlKey) e.preventDefault();
+  if (!state.running || state.paused || state.creating) return;
+  e.preventDefault();
+  const px = e.deltaY * (e.deltaMode === 1 ? 30 : 1) * (e.ctrlKey ? 6 : 1);
+  zoomBy(Math.exp(clamp(px, -200, 200) * 0.0022));
+}, { passive: false });
+['gesturestart', 'gesturechange', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 let wasLocked = false;
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
@@ -924,10 +989,231 @@ click('resumeBtn', () => setPause(false));
 click('restartBtn', () => { addCash(-100); respawn(); });
 click('respawnBtn', respawn);
 click('playBtn', () => {
-  audio.init(); state.running = true;
+  audio.init();
+  const d = readSave();
+  if (!d) return openCreator(true);
+  loadGame(d); state.running = true; audio.mute(false);
   $('startScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
-  lockMouse(); toast('WELCOME TO KAIRO ATOLL');
+  lockMouse(); toast('WELCOME BACK, ' + look.name.toUpperCase());
 });
+click('newBtn', () => {
+  if (readSave() && !window.confirm('Start a new game? Your current save will be replaced.')) return;
+  audio.init(); state.cash = 500; openCreator(true);
+});
+click('saveBtn', () => { $('saveBtn').textContent = saveGame() ? 'SAVED ✓' : 'COULD NOT SAVE'; setTimeout(() => { $('saveBtn').textContent = 'SAVE GAME'; }, 1500); });
+click('charBtn', () => openCreator(false));
+click('doneBtn', () => closeCreator(true));
+click('cancelBtn', () => closeCreator(false));
+click('randomBtn', () => {
+  Object.values(TABS).flat().forEach(([key, , o]) => {
+    look[key] = typeof o === 'string' ? pick(o.split(',')) : typeof o[0] === 'number' ? Math.round(rand(o[0], o[1])) : pick(o);
+  });
+  dressHero(); renderCreator();
+});
+
+// ---------- character ----------
+const DEFAULT_LOOK = { name: 'ROOK', skin: '#ffe0c8', height: 100, build: 100, head: 'Round', eyes: 'Normal', eyeColor: '#2b6cff', mouth: 'Smile',
+  hair: 'Spiky', hairColor: '#4a2c1c', beard: 'None', hat: 'None', hatColor: '#ff2e93', top: 'Jacket', topColor: '#25e6ff', accent: '#ff2e93',
+  bottom: 'Jeans', bottomColor: '#1d2a50', shoes: 'Sneakers', shoeColor: '#f2f5ff', gloves: 'None', gloveColor: '#222a44', back: 'None', backColor: '#8d5bff' };
+const SKINS = ['#ffe0c8', '#f6cfae', '#f1c27d', '#d9a066', '#c68642', '#8d5524', '#5c3a21', '#7fd6a0', '#9db4ff', '#d9a0ff'];
+const DYES = ['#f2f5ff', '#9aa3b8', '#17171f', '#4a2c1c', '#e8c06a', '#ff3b3b', '#ff8a2a', '#ffd23d', '#4dff9a', '#1f8f78', '#25e6ff', '#2b6cff', '#1d2a50', '#8d5bff', '#ff2e93', '#ffb3d1'];
+const TABS = {
+  Body: [['skin', 'Skin', SKINS], ['height', 'Height', [85, 118]], ['build', 'Build', [75, 135]], ['head', 'Head shape', 'Round,Square,Wide']],
+  Face: [['eyes', 'Eyes', 'Normal,Big,Sleepy,Glasses,Shades,Visor,Eyepatch'], ['eyeColor', 'Eye color', DYES], ['mouth', 'Mouth', 'Smile,Flat,Open,Mask'], ['beard', 'Facial hair', 'None,Mustache,Goatee,Full']],
+  Hair: [['hair', 'Style', 'Bald,Short,Spiky,Mohawk,Long,Ponytail,Afro,Bun,Pigtails,Fringe'], ['hairColor', 'Hair color', DYES], ['hat', 'Headwear', 'None,Cap,Beanie,Top hat,Headphones,Hood,Crown,Horns,Cat ears'], ['hatColor', 'Headwear color', DYES]],
+  Clothes: [['top', 'Top', 'Tee,Jacket,Hoodie,Tank,Suit,Stripes,Armor'], ['topColor', 'Top color', DYES], ['accent', 'Detail color', DYES], ['bottom', 'Bottom', 'Jeans,Shorts,Skirt,Cargo'], ['bottomColor', 'Bottom color', DYES]],
+  Extras: [['shoes', 'Shoes', 'Sneakers,Boots,Neon,Barefoot'], ['shoeColor', 'Shoe color', DYES], ['gloves', 'Gloves', 'None,Gloves'], ['gloveColor', 'Glove color', DYES], ['back', 'On your back', 'None,Backpack,Cape,Katana,Jetpack,Wings'], ['backColor', 'Back item color', DYES]]
+};
+const headGeo = new THREE.SphereGeometry(0.29, 18, 14);
+function makeCharacter(l) {
+  const root = new THREE.Group(), col = c => lit(parseInt(c.slice(1), 16)), lamp = c => glow(parseInt(c.slice(1), 16));
+  const skin = col(l.skin), top = col(l.topColor), acc = col(l.accent), bot = col(l.bottomColor), shoe = col(l.shoeColor), hair = col(l.hairColor), hat = col(l.hatColor), back = col(l.backColor);
+  const b = (w, h, d, m, x, y, z, p = root) => box(w, h, d, m, x, y, z, p);
+  const ball = (r, m, x, y, z) => { const s = new THREE.Mesh(headGeo, m); s.scale.setScalar(r / 0.29); s.position.set(x, y, z); s.castShadow = true; root.add(s); return s; };
+  // torso
+  b(0.75, 0.9, 0.42, l.top === 'Tank' ? skin : top, 0, 1.45, 0);
+  if (l.top === 'Tank') b(0.6, 0.82, 0.45, top, 0, 1.41, 0);
+  if (l.top === 'Jacket') { b(0.22, 0.86, 0.04, acc, 0, 1.45, 0.22); b(0.8, 0.12, 0.47, acc, 0, 1.06, 0); }
+  if (l.top === 'Hoodie') { b(0.45, 0.22, 0.05, acc, 0, 1.2, 0.22); b(0.55, 0.28, 0.22, top, 0, 1.82, -0.28); }
+  if (l.top === 'Suit') { b(0.28, 0.5, 0.04, lit(0xf2f5ff), 0, 1.64, 0.22); b(0.09, 0.5, 0.05, acc, 0, 1.6, 0.23); }
+  if (l.top === 'Stripes') [1.2, 1.45, 1.7].forEach(y => b(0.77, 0.09, 0.44, acc, 0, y, 0));
+  if (l.top === 'Armor') { b(0.66, 0.5, 0.12, acc, 0, 1.58, 0.22); [-0.46, 0.46].forEach(x => b(0.34, 0.2, 0.46, acc, x, 1.88, 0)); b(0.14, 0.14, 0.03, lamp(l.eyeColor), 0, 1.6, 0.29); }
+  b(0.77, 0.1, 0.44, lit(0x15161f), 0, 1.02, 0);
+  // head and face
+  if (l.head === 'Square') b(0.52, 0.54, 0.5, skin, 0, 2.2, 0);
+  else ball(0.29, skin, 0, 2.2, 0).scale.x = l.head === 'Wide' ? 1.16 : 1;
+  const eye = lamp(l.eyeColor), dark = lit(0x11131c);
+  [-0.11, 0.11].forEach(x => {
+    if (l.eyes === 'Visor') return;
+    const big = l.eyes === 'Big' ? 1.6 : 1, h = l.eyes === 'Sleepy' ? 0.025 : 0.065 * big;
+    b(0.09 * big, h + 0.02, 0.02, lit(0xffffff), x, 2.24, 0.275);
+    b(0.045 * big, h, 0.02, eye, x, 2.24, 0.29);
+    if (l.eyes === 'Glasses') { b(0.17, 0.02, 0.02, dark, x, 2.31, 0.32); b(0.17, 0.02, 0.02, dark, x, 2.17, 0.32); [-0.08, 0.08].forEach(o => b(0.02, 0.15, 0.02, dark, x + o, 2.24, 0.32)); }
+    if (l.eyes === 'Shades') b(0.19, 0.11, 0.04, dark, x, 2.25, 0.31);
+  });
+  if (l.eyes === 'Shades' || l.eyes === 'Glasses') b(0.07, 0.025, 0.03, dark, 0, 2.27, 0.32);
+  if (l.eyes === 'Visor') b(0.5, 0.12, 0.1, eye, 0, 2.24, 0.26);
+  if (l.eyes === 'Eyepatch') { b(0.15, 0.13, 0.04, dark, 0.11, 2.24, 0.31); b(0.56, 0.025, 0.54, dark, 0, 2.31, 0); }
+  b(0.06, 0.08, 0.06, skin, 0, 2.16, 0.29);
+  if (l.mouth === 'Mask') b(0.44, 0.2, 0.12, acc, 0, 2.06, 0.23);
+  else {
+    const open = l.mouth === 'Open';
+    b(open ? 0.1 : 0.15, open ? 0.08 : 0.025, 0.03, lit(0x8a2f3c), 0, 2.06, 0.265);
+    if (l.mouth === 'Smile') [-0.085, 0.085].forEach(x => b(0.035, 0.025, 0.03, lit(0x8a2f3c), x, 2.08, 0.262));
+  }
+  if (l.beard === 'Mustache' || l.beard === 'Full') b(0.22, 0.045, 0.05, hair, 0, 2.11, 0.29);
+  if (l.beard === 'Goatee' || l.beard === 'Full') b(0.15, 0.11, 0.1, hair, 0, 1.97, 0.23);
+  if (l.beard === 'Full') { b(0.42, 0.13, 0.2, hair, 0, 1.99, 0.14); [-0.26, 0.26].forEach(x => b(0.06, 0.24, 0.2, hair, x, 2.1, 0.08)); }
+  // hair
+  const covered = ['Hood', 'Beanie', 'Top hat'].includes(l.hat);
+  if (l.hair !== 'Bald') {
+    if (l.hair !== 'Mohawk' && l.hair !== 'Afro') { b(0.57, 0.15, 0.55, hair, 0, 2.45, -0.02); b(0.57, 0.3, 0.14, hair, 0, 2.3, -0.24); }
+    if (l.hair === 'Spiky' && !covered) for (let x = -0.18; x <= 0.2; x += 0.18) for (let z = -0.17; z <= 0.18; z += 0.17) b(0.1, 0.2, 0.1, hair, x, 2.56, z).rotation.z = -x * 1.6;
+    if (l.hair === 'Mohawk' && !covered) for (let z = -0.22; z <= 0.23; z += 0.11) b(0.1, 0.3 - Math.abs(z) * 0.5, 0.1, hair, 0, 2.57, z);
+    if (l.hair === 'Long') { b(0.62, 0.75, 0.16, hair, 0, 2.05, -0.27); [-0.3, 0.3].forEach(x => b(0.09, 0.6, 0.34, hair, x, 2.12, -0.07)); }
+    if (l.hair === 'Ponytail') { ball(0.13, hair, 0, 2.35, -0.36); b(0.15, 0.55, 0.14, hair, 0, 2.03, -0.43).rotation.x = 0.25; }
+    if (l.hair === 'Afro' && !covered) { ball(0.4, hair, 0, 2.48, -0.09); [-0.27, 0.27].forEach(x => ball(0.19, hair, x, 2.34, -0.1)); }
+    if (l.hair === 'Bun' && !covered) ball(0.16, hair, 0, 2.62, -0.1);
+    if (l.hair === 'Pigtails') [-0.39, 0.39].forEach(x => { ball(0.14, hair, x, 2.3, -0.08); b(0.13, 0.4, 0.13, hair, x * 1.08, 2.03, -0.08); });
+    if (l.hair === 'Fringe') { b(0.5, 0.13, 0.08, hair, 0.03, 2.38, 0.26).rotation.z = -0.18; b(0.09, 0.4, 0.4, hair, -0.29, 2.22, -0.03); }
+  }
+  // headwear
+  if (l.hat === 'Cap') { b(0.6, 0.17, 0.58, hat, 0, 2.52, -0.02); b(0.42, 0.05, 0.28, hat, 0, 2.45, 0.38); }
+  if (l.hat === 'Beanie') { b(0.6, 0.24, 0.58, hat, 0, 2.52, -0.02); ball(0.09, acc, 0, 2.7, -0.02); }
+  if (l.hat === 'Top hat') { b(0.8, 0.05, 0.8, hat, 0, 2.5, 0); b(0.48, 0.48, 0.48, hat, 0, 2.76, 0); b(0.5, 0.08, 0.5, acc, 0, 2.57, 0); }
+  if (l.hat === 'Headphones') { b(0.66, 0.07, 0.1, hat, 0, 2.57, 0); [-0.32, 0.32].forEach(x => { b(0.06, 0.34, 0.08, hat, x, 2.42, 0); b(0.12, 0.22, 0.2, hat, x, 2.22, 0); }); }
+  if (l.hat === 'Hood') { b(0.68, 0.12, 0.64, hat, 0, 2.54, -0.02); b(0.68, 0.64, 0.12, hat, 0, 2.22, -0.33); [-0.34, 0.34].forEach(x => b(0.08, 0.6, 0.55, hat, x, 2.23, -0.06)); }
+  if (l.hat === 'Crown') { b(0.5, 0.1, 0.5, hat, 0, 2.55, 0); [-0.2, 0, 0.2].forEach(x => [-0.22, 0.22].forEach(z => b(0.09, 0.2, 0.06, hat, x, 2.68, z))); }
+  if (l.hat === 'Horns') [-0.2, 0.2].forEach(x => b(0.09, 0.32, 0.09, hat, x, 2.6, 0).rotation.z = -x * 2.2);
+  if (l.hat === 'Cat ears') [-0.19, 0.19].forEach(x => b(0.17, 0.17, 0.08, hat, x, 2.55, 0).rotation.z = Math.PI / 4);
+  // back items
+  if (l.back === 'Backpack') { b(0.56, 0.66, 0.3, back, 0, 1.45, -0.37); b(0.4, 0.25, 0.08, acc, 0, 1.3, -0.55); }
+  if (l.back === 'Cape') b(0.74, 1.4, 0.05, back, 0, 1.18, -0.36).rotation.x = 0.14;
+  if (l.back === 'Katana') { b(0.07, 1.35, 0.07, back, 0, 1.55, -0.3).rotation.z = 0.75; b(0.1, 0.34, 0.1, lit(0x15161f), -0.56, 2.15, -0.3).rotation.z = 0.75; }
+  if (l.back === 'Jetpack') [-0.19, 0.19].forEach(x => { b(0.26, 0.7, 0.28, back, x, 1.48, -0.37); b(0.15, 0.14, 0.15, glow(0xff8a2a), x, 1.06, -0.37); });
+  if (l.back === 'Wings') [-1, 1].forEach(s => [0, 1, 2].forEach(i => b(0.75 - i * 0.14, 0.14, 0.05, back, s * (0.55 - i * 0.06), 1.85 - i * 0.2, -0.32).rotation.z = s * (0.5 - i * 0.22)));
+  // limbs
+  const limb = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); root.add(p); return p; };
+  const legs = [-0.2, 0.2].map(x => {
+    const p = limb(x, 1), short = l.bottom === 'Shorts' || l.bottom === 'Skirt';
+    if (short) { b(0.23, 1, 0.26, skin, 0, -0.5, 0, p); if (l.bottom === 'Shorts') b(0.26, 0.46, 0.29, bot, 0, -0.22, 0, p); }
+    else b(0.25, 1, 0.28, bot, 0, -0.5, 0, p);
+    if (l.bottom === 'Cargo') b(0.07, 0.24, 0.24, acc, Math.sign(x) * 0.15, -0.5, 0, p);
+    if (l.shoes !== 'Barefoot') {
+      const tall = l.shoes === 'Boots' ? 0.36 : 0.16;
+      b(0.29, tall, 0.42, shoe, 0, -1 + tall / 2, 0.06, p);
+      if (l.shoes === 'Neon') b(0.31, 0.05, 0.44, lamp(l.accent), 0, -0.97, 0.06, p);
+    }
+    return p;
+  });
+  if (l.bottom === 'Skirt') { b(0.82, 0.24, 0.5, bot, 0, 0.93, 0); b(0.92, 0.2, 0.58, bot, 0, 0.74, 0); }
+  const arms = [-0.5, 0.5].map(x => {
+    const p = limb(x, 1.85), sleeve = l.top === 'Tee' || l.top === 'Stripes' ? 0.3 : l.top === 'Tank' ? 0 : 0.84;
+    b(0.2, 0.9, 0.23, skin, 0, -0.45, 0, p);
+    if (sleeve) b(0.24, sleeve, 0.27, top, 0, -sleeve / 2, 0, p);
+    if (l.gloves === 'Gloves') b(0.25, 0.26, 0.28, col(l.gloveColor), 0, -0.93, 0, p);
+    return p;
+  });
+  root.scale.set(l.build / 100, l.height / 100, l.build / 100);
+  scene.add(root);
+  return { root, legs, arms, phase: 0 };
+}
+let look = { ...DEFAULT_LOOK }, hero = makeCharacter(look);
+function dressHero() {
+  const old = hero;
+  scene.remove(old.root); hero = makeCharacter(look);
+  hero.root.position.copy(old.root.position); hero.root.rotation.y = old.root.rotation.y;
+}
+
+// the creator shows your character on a platform floating high above the city
+const STUDIO = { x: 0, y: 220, z: 0 };
+const stage = new THREE.Group();
+box(5, 0.3, 5, lit(0x252d55), 0, -0.2, 0, stage);
+box(5.2, 0.08, 5.2, glow(0xff2e93), 0, -0.34, 0, stage);
+const lamp1 = new THREE.PointLight(0xfff0e8, 0.9, 16); lamp1.position.set(2, 4, 4); stage.add(lamp1);
+stage.position.set(STUDIO.x, STUDIO.y, STUDIO.z); stage.visible = false; scene.add(stage);
+let tab = 'Body', spin = 0.3, before = null;
+function renderCreator() {
+  $('tabs').innerHTML = Object.keys(TABS).map(t => `<button data-tab="${t}" class="${t === tab ? 'on' : ''}">${t}</button>`).join('');
+  $('options').innerHTML = TABS[tab].map(([key, label, o]) => {
+    let body;
+    if (typeof o === 'string') body = o.split(',').map(v => `<button data-key2="${key}" data-val="${v}" class="chip ${look[key] === v ? 'on' : ''}">${v}</button>`).join('');
+    else if (typeof o[0] === 'number') body = `<input type="range" data-key2="${key}" min="${o[0]}" max="${o[1]}" value="${look[key]}">`;
+    else body = o.map(c => `<button data-key2="${key}" data-val="${c}" class="swatch ${look[key] === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('') +
+      `<input type="color" data-key2="${key}" value="${look[key]}" title="Any color">`;
+    return `<div class="opt"><label>${label}</label><div>${body}</div></div>`;
+  }).join('');
+}
+function openCreator(isNew) {
+  before = { look: { ...look }, isNew };
+  state.creating = true; release(); audio.mute(true); stage.visible = true; spin = 0.3;
+  ['startScreen', 'pauseScreen', 'hud'].forEach(id => $(id).classList.add('hidden'));
+  $('creator').classList.remove('hidden'); $('charName').value = look.name;
+  $('doneBtn').textContent = isNew ? 'START GAME' : 'SAVE LOOK';
+  if (document.pointerLockElement) document.exitPointerLock();
+  renderCreator();
+}
+function closeCreator(keep) {
+  state.creating = false; stage.visible = false; $('creator').classList.add('hidden');
+  if (keep) look.name = ($('charName').value || '').trim().slice(0, 14) || 'ROOK';
+  else look = before.look;
+  dressHero(); hero.root.visible = !player.car; hero.root.position.set(player.x, player.y, player.z);
+  hero.legs.concat(hero.arms).forEach(p => { p.rotation.x = 0; });
+  if (before.isNew && !keep) return $('startScreen').classList.remove('hidden');
+  $('hud').classList.remove('hidden');
+  if (before.isNew) { state.running = true; audio.mute(false); lockMouse(); toast('WELCOME TO KAIRO ATOLL, ' + look.name.toUpperCase()); }
+  else { state.paused = true; $('pauseScreen').classList.remove('hidden'); }
+  if (keep) saveGame();
+}
+function studioFrame(dt) {
+  const tall = innerWidth < innerHeight || innerWidth < 760;
+  hero.root.visible = true; hero.root.position.set(STUDIO.x, STUDIO.y, STUDIO.z); hero.root.rotation.y = spin;
+  animatePerson(hero, dt, 0, false);
+  const d = tall ? 11 : 6.2, half = d * Math.tan(camera.fov * Math.PI / 360);
+  const shiftX = tall ? 0 : half * camera.aspect * 0.4, shiftY = tall ? half * 0.52 : 0;
+  camera.position.set(shiftX, STUDIO.y + 1.6 - shiftY, d);
+  camera.lookAt(shiftX, STUDIO.y + 1.4 - shiftY, 0);
+}
+
+// ---------- saving ----------
+const SAVE_KEY = 'neonTideSave';
+function readSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.look ? d : null; } catch (e) { return null; } }
+function saveGame(say) {
+  if (!state.running || state.over) return false;
+  const spot = player.car ? player.safe : (inWater(player.x, player.z) || player.y > 0 ? player.safe : player);
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ look, cash: state.cash, jobs: state.jobs, wanted: state.wanted, x: spot.x, z: spot.z,
+      hp: player.hp, armor: player.armor, weapon: player.weapon, ammo: [WEAPONS[1].ammo, WEAPONS[2].ammo],
+      car: player.car ? player.car.type : null, zoom: state.zoom, yaw: state.yaw, station: audio.station }));
+    if (say) toast('GAME SAVED');
+    return true;
+  } catch (e) { if (say) toast('THIS BROWSER BLOCKS SAVING'); return false; }
+}
+function loadGame(d) {
+  const num = (v, f) => Number.isFinite(v) ? v : f;
+  look = { ...DEFAULT_LOOK, ...d.look }; dressHero();
+  Object.assign(state, { cash: num(d.cash, 500), jobs: num(d.jobs, 0), wanted: num(d.wanted, 0), zoom: num(d.zoom, 9), zoomNow: num(d.zoom, 9), yaw: num(d.yaw, Math.PI) });
+  Object.assign(player, { x: num(d.x, 4), z: num(d.z, 28), hp: Math.max(1, num(d.hp, 100)), armor: num(d.armor, 50), weapon: num(d.weapon, 1) % 3 });
+  player.safe = { x: player.x, z: player.z };
+  if (d.ammo) { WEAPONS[1].ammo = num(d.ammo[0], 60); WEAPONS[2].ammo = num(d.ammo[1], 120); }
+  if (d.car && CAR_TYPES[d.car]) makeCar(d.car, player.x, player.z, 0, false);
+  audio.station = num(d.station, 0) % audio.stations.length; $('radioName').textContent = audio.stations[audio.station].name;
+}
+setInterval(() => { if (!state.paused && !state.creating) saveGame(); }, 10000);
+addEventListener('beforeunload', () => saveGame());
+
+// ---------- creator and menu buttons ----------
+$('tabs').addEventListener('click', e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; renderCreator(); } });
+function choose(e) {
+  const { key2, val } = e.target.dataset;
+  if (!key2) return;
+  const isInput = val === undefined;
+  if (isInput && e.type === 'click') return;
+  look[key2] = isInput ? (e.target.type === 'range' ? Number(e.target.value) : e.target.value) : val;
+  dressHero();
+  if (!isInput || e.type === 'change') renderCreator();
+}
+['click', 'input', 'change'].forEach(n => $('options').addEventListener(n, choose));
 
 // ---------- start ----------
 buildCity();
@@ -951,7 +1237,8 @@ function frame(now) {
     ripple_scroll(now);
     rain.position.set(camera.position.x, 40 - (now * 0.04) % 50, camera.position.z);
   }
-  if (!state.running) {
+  if (state.creating) studioFrame(dt);
+  else if (!state.running) {
     camera.position.set(Math.cos(now * 0.0001) * 190, 85, Math.sin(now * 0.0001) * 190);
     camera.lookAt(0, 0, 0);
   } else if (!state.paused && !state.over) {
@@ -963,10 +1250,12 @@ function frame(now) {
   }
   sky.position.copy(camera.position);
   moonDisc.position.set(camera.position.x + 250, camera.position.y + 230, camera.position.z - 520);
-  moon.target.position.set(player.x, 0, player.z);
-  moon.position.set(player.x + 40, 80, player.z + 25);
+  const focus = state.creating ? STUDIO : { x: player.x, y: 0, z: player.z };
+  moon.target.position.set(focus.x, focus.y, focus.z);
+  moon.position.set(focus.x + 40, focus.y + 80, focus.z + 25);
   renderer.render(scene, camera);
 }
-$('playBtn').disabled = false; $('playBtn').textContent = '▶ PLAY';
+$('playBtn').disabled = false; $('playBtn').textContent = readSave() ? '▶ CONTINUE' : '▶ PLAY';
+if (readSave()) $('newBtn').classList.remove('hidden');
 requestAnimationFrame(frame);
 })();

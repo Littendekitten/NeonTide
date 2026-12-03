@@ -54,19 +54,34 @@
       <p>The rain never stops in Kairo Atoll. Run jobs, borrow rides, and stay ahead of the Tide Patrol.</p>
       <div class="controls">
         <span><b>WASD</b> move / drive</span><span><b>MOUSE</b> look</span>
-        <span><b>CLICK</b> attack</span><span><b>E</b> enter / exit car</span>
+        <span><b>CLICK</b> attack</span><span><b>WHEEL / + −</b> zoom</span>
+        <span><b>RIGHT CLICK / Z</b> scope</span><span><b>K</b> save</span><span><b>E</b> enter / exit car</span>
         <span><b>SPACE</b> jump / drift</span><span><b>SHIFT</b> sprint / boost</span>
         <span><b>ARROWS / 1 2 3 / Q</b> weapons</span><span><b>R</b> radio, <b>P</b> pause</span>
       </div>
       <button id="playBtn" class="big" disabled>LOADING…</button>
+      <button id="newBtn" class="big alt hidden">NEW GAME</button>
     </div>
   </div>
 
   <div id="pauseScreen" class="screen hidden">
     <div class="card"><h2>PAUSED</h2>
       <button id="resumeBtn" class="big">RESUME</button>
+      <button id="saveBtn" class="big alt">SAVE GAME</button>
+      <button id="charBtn" class="big alt">CHANGE CHARACTER</button>
       <button id="restartBtn" class="big alt">RETURN TO CLINIC ($100)</button>
     </div>
+  </div>
+
+  <div id="creator" class="hidden">
+    <div class="sheet">
+      <h2>YOUR CHARACTER</h2>
+      <input id="charName" maxlength="14" placeholder="Name" aria-label="Character name">
+      <div id="tabs"></div>
+      <div id="options"></div>
+      <div class="row"><button id="cancelBtn" class="big alt">BACK</button><button id="randomBtn" class="big alt">🎲 RANDOM</button><button id="doneBtn" class="big">DONE</button></div>
+    </div>
+    <p class="hint">Drag the character to turn it</p>
   </div>
 
   <div id="overScreen" class="screen hidden">
