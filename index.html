@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NeonTide — Coming December 5, 2026</title>
+    <title>NeonTide — Coming December 10, 2026</title>
     
     <!-- Google Fonts: Orbitron & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -80,7 +81,7 @@
 
         <!-- Release Date -->
         <p class="font-display text-base sm:text-xl tracking-[0.2em] uppercase text-slate-200 mb-10">
-            Coming <span class="text-neon-magenta font-bold">December 5, 2026</span>
+            Coming <span class="text-neon-magenta font-bold">December 10, 2026</span>
         </p>
 
         <!-- Real-Time Live Countdown Timer -->
@@ -106,7 +107,7 @@
 
     <!-- Minimal Footer -->
     <footer class="fixed bottom-4 inset-x-0 text-center text-[11px] tracking-widest uppercase text-slate-500">
-        NeonTide &bull; Browser Release &bull; 12.05.2026
+        NeonTide &bull; Browser Release &bull; 12.10.2026
     </footer>
 
     <script>
@@ -161,9 +162,9 @@
         animateWaves();
 
         /**
-         * 2. LIVE COUNTDOWN TO DECEMBER 5, 2026 (00:00:00)
+         * 2. LIVE COUNTDOWN TO DECEMBER 10, 2026 (00:00:00)
          */
-        const launchDate = new Date('2026-12-05T00:00:00').getTime();
+        const launchDate = new Date('2026-12-10T00:00:00').getTime();
 
         function updateTimer() {
             const now = Date.now();
@@ -179,6 +180,7 @@
             document.getElementById('cd-minutes').textContent = String(minutes).padStart(2, '0');
             document.getElementById('cd-seconds').textContent = String(seconds).padStart(2, '0');
         }
+
         updateTimer();
         setInterval(updateTimer, 1000);
     </script>
