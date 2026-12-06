@@ -1,0 +1,15 @@
+{
+  "name": "Neon Tide",
+  "short_name": "Neon Tide",
+  "description": "A 3D open-city hustle on the rainy island of Kairo Atoll. Play in your browser.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1230",
+  "theme_color": "#0b1230",
+  "icons": [
+    { "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

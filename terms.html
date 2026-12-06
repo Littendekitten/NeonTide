@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terms of Use · NEON TIDE</title>
+  <meta name="robots" content="index,follow">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="legal.css?v=1.0.0">
+  <link rel="stylesheet" href="fonts/fonts.css?v=1.0.0">
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← BACK TO THE GAME</a>
+  <small class="meta">LAST UPDATED 5 DECEMBER 2026</small>
+  <h1>TERMS OF USE</h1>
+  <p>By playing <b>Neon Tide</b> you agree to these terms. The game is provided by <b data-cfg="studio"></b>. Questions: <a id="mail" href="#"><span data-cfg="contactEmail"></span></a>.</p>
+
+  <h2>PLAYING THE GAME</h2>
+  <ul>
+    <li>You need a Google account to sign in. Keep your account secure; you are responsible for what happens on it.</li>
+    <li>Pick a username that is not offensive and does not impersonate anyone. We may change or remove names that break this rule.</li>
+    <li>Play fair. Do not exploit bugs on purpose to damage the service, tamper with the game’s data or network traffic, or try to access other players’ data. Report bugs to us instead.</li>
+    <li>We may suspend or remove accounts that abuse the service.</li>
+  </ul>
+
+  <h2>VIRTUAL ITEMS AND PROGRESS</h2>
+  <p>Cash, items, vehicles and apartments in the game are fictional and have no real-world value. Nothing in the game can be bought with real money, and nothing can be cashed out. We try hard to keep your save safe but we may change, rebalance or reset game content, and saves can be lost through bugs or outages.</p>
+
+  <h2>CONTENT NOTICE</h2>
+  <p>Neon Tide is a work of fiction. It contains cartoon-style violence, police chases, heists, jail and other crime themes. It is not suitable for young children.</p>
+
+  <h2>OUR RIGHTS</h2>
+  <p>The game, its code, art and music are owned by us or used with permission. You may play the game, but you may not copy, resell or republish it without permission.</p>
+
+  <h2>NO WARRANTY</h2>
+  <p>The game is provided “as is” and “as available”, without promises that it will always work or be free of errors. To the extent the law allows, we are not liable for indirect loss or for loss of in-game progress. Nothing here limits rights you have under mandatory consumer law.</p>
+
+  <h2>CHANGES AND ENDING</h2>
+  <p>We may update these terms or shut the game down. If we change the terms in a significant way we will say so in the game. You can stop playing and delete your account at any time from the pause menu.</p>
+
+  <p><a href="privacy.html">Privacy Policy</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+  document.querySelectorAll('[data-cfg]').forEach(function (el) { el.textContent = (window.NT_CONFIG || {})[el.dataset.cfg] || ''; });
+  document.getElementById('mail').href = 'mailto:' + ((window.NT_CONFIG || {}).contactEmail || '');
+</script>
+</body>
+</html>

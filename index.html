@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>NEON TIDE · An Open-City Hustle</title>
+  <meta name="description" content="Neon Tide is a 3D open-city game set on the rainy island of Kairo Atoll. Run jobs, drive, own a rooftop home, outrun the Tide Patrol and find every hidden Signal Core. Play in your browser.">
+  <meta name="theme-color" content="#0b1230">
+  <meta name="application-name" content="Neon Tide">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Neon Tide">
+  <meta property="og:title" content="NEON TIDE · An Open-City Hustle">
+  <meta property="og:description" content="Run jobs, drive the neon streets and become the Legend of Kairo. Play in your browser.">
+  <meta property="og:image" content="https://neontide.partybag.com/images/og-image.png">
+  <meta property="og:url" content="https://neontide.partybag.com/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="NEON TIDE · An Open-City Hustle">
+  <meta name="twitter:description" content="Run jobs, drive the neon streets and become the Legend of Kairo. Play in your browser.">
+  <meta name="twitter:image" content="https://neontide.partybag.com/images/og-image.png">
+  <link rel="canonical" href="https://neontide.partybag.com/">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="images/icon-192.png">
+  <link rel="stylesheet" href="fonts/fonts.css?v=1.0.0">
+  <link rel="stylesheet" href="style.css?v=1.0.0">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <script src="config.js?v=1.0.0"></script>
+  <script src="launch.js?v=1.0.0"></script>
+</head>
+<body>
+  <noscript><div class="fatal-box"><h2>JAVASCRIPT REQUIRED</h2><p>Neon Tide runs in your browser and needs JavaScript turned on.</p></div></noscript>
+
+  <!-- Launch countdown: shown until launchAt (config.js), then fades out and the game starts. See launch.js -->
+  <div id="countdown" role="region" aria-label="NeonTide launch countdown">
+    <canvas id="cdWaves" aria-hidden="true"></canvas>
+    <main class="cd-main">
+      <div class="cd-badge"><span class="cd-dot"></span><span>Playable exclusively on Web</span></div>
+      <h1 class="cd-title">NeonTide</h1>
+      <p class="cd-sub" id="cdSub">Coming <span id="cdDate"></span></p>
+      <div class="cd-grid" role="timer" aria-label="Time until launch">
+        <div class="cd-box"><div class="cd-num" id="cd-days">00</div><div class="cd-lbl">Days</div></div>
+        <div class="cd-box"><div class="cd-num" id="cd-hours">00</div><div class="cd-lbl">Hours</div></div>
+        <div class="cd-box"><div class="cd-num" id="cd-minutes">00</div><div class="cd-lbl">Mins</div></div>
+        <div class="cd-box"><div class="cd-num cd-cyan" id="cd-seconds">00</div><div class="cd-lbl">Secs</div></div>
+      </div>
+    </main>
+    <footer class="cd-foot">NeonTide &bull; Browser Release &bull; <span id="cdFootDate"></span></footer>
+  </div>
+  <div id="game"></div>
+  <div id="damage"></div>
+  <div id="bars"><i></i><i></i></div>
+  <div id="placeCard"></div>
+  <div id="lowhp"></div>
+  <div id="flash"></div>
+  <div id="fps" class="hidden"></div>
+
+  <div id="hud" class="hidden">
+    <div class="top-left">
+      <div class="panel">
+        <small id="missionTitle">FREE ROAM</small>
+        <div id="missionText">Visit Juno at the City Event Desk to accept a job.</div>
+        <b id="missionTimer"></b>
+      </div>
+      <button id="radioBtn" class="panel">📻 <span id="radioName">TIDE FM · SYNTHWAVE</span></button>
+      <button id="weatherBtn" class="panel weather-button"><span id="weatherLabel">🌧️ RAIN</span><small>N · WEATHER</small></button>
+      <button id="careerBtn" class="panel career-button"><span><b id="careerLevel">LV 1</b> · <strong id="careerRank">ROOKIE</strong></span><small id="careerXpText">0 / 500 XP</small><span class="career-mini-track"><i id="careerXpBar"></i></span><small id="careerCoreCount">0 / 8 CORES</small></button>
+    </div>
+    <div class="top-right">
+      <div id="stars">★★★★★</div>
+      <div id="dark" class="hidden" title="Dark Stars"><span>★</span> <b id="darkCount">0x</b></div>
+      <div id="cash">$500</div>
+      <div class="bar"><i id="armorBar"></i></div>
+      <div class="bar"><i id="healthBar"></i></div>
+      <button id="bagBtn" class="panel" aria-label="Open carry bag">🎒 TAB <span id="bagCount">1/12</span></button>
+      <canvas id="map" width="180" height="180"></canvas>
+    </div>
+    <div id="hotbar" aria-label="Quick inventory hotbar">
+      <button class="hotbar-slot selected" data-hotbar-slot="0" aria-label="Hotbar slot 1"><span class="hotbar-number">1</span><img class="hotbar-icon" src="images/items/weapons/pistol.png" alt="Pistol"><span class="hotbar-emoji hidden"></span><small>PISTOL</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="1" aria-label="Hotbar slot 2"><span class="hotbar-number">2</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="2" aria-label="Hotbar slot 3"><span class="hotbar-number">3</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="3" aria-label="Hotbar slot 4"><span class="hotbar-number">4</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="4" aria-label="Hotbar slot 5"><span class="hotbar-number">5</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="5" aria-label="Hotbar slot 6"><span class="hotbar-number">6</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="6" aria-label="Hotbar slot 7"><span class="hotbar-number">7</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="7" aria-label="Hotbar slot 8"><span class="hotbar-number">8</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+      <button class="hotbar-slot" data-hotbar-slot="8" aria-label="Hotbar slot 9"><span class="hotbar-number">9</span><img class="hotbar-icon hidden" src="" alt=""><span class="hotbar-emoji hidden"></span><small>EMPTY</small></button>
+    </div>
+    <div id="facilityPanel" class="panel hidden">
+      <b id="facilityLabel">FACILITY</b>
+      <small id="sentenceStatus"></small>
+      <div class="facility-actions">
+        <button id="earlyBailBtn" class="facility-action hidden">PAY BAIL</button>
+        <button id="cityReturnBtn" class="facility-action hidden">RETURN TO CITY</button>
+        <button id="teleportJailBtn" class="facility-action hidden">JAIL TELEPORT</button>
+        <button id="teleportPrisonBtn" class="facility-action hidden">PRISON TELEPORT</button>
+      </div>
+    </div>
+    <div id="toast"></div>
+    <div id="crosshair">+</div>
+    <div id="prompt" class="hidden"></div>
+    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+    <div id="ammo" class="panel hidden"></div>
+    <div id="speedo" class="panel hidden"><small id="carName"></small><div><b id="speed">0</b> KM/H</div><div class="bar"><i id="carBar"></i></div></div>
+    <button id="pauseBtn" class="panel">❚❚</button>
+    <div id="touch">
+      <div class="pad">
+        <button data-key="KeyW" class="up">▲</button>
+        <button data-key="KeyA" class="left">◀</button>
+        <button data-key="KeyS" class="down">▼</button>
+        <button data-key="KeyD" class="right">▶</button>
+      </div>
+      <div class="actions">
+        <button id="carBtn">CAR</button>
+        <button id="talkBtn">TALK</button>
+        <button data-key="Space">JUMP<br>DRIFT</button>
+        <button data-key="Fire">FIRE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="startScreen" class="screen">
+    <div class="card">
+      <small>AN OPEN-CITY HUSTLE</small>
+      <h1>NEON TIDE</h1>
+      <p>Explore the neon-soaked Kairo Atoll. Run jobs, visit street businesses, join city events, discover hidden caches, and stay ahead of the Tide Patrol.</p>
+      <div class="controls">
+        <span><b>WASD</b> move / drive</span><span><b>MOUSE</b> look</span>
+        <span><b>CLICK</b> attack</span><span><b>WHEEL</b> cycle hotbar</span><span><b>HOLD RIGHT CLICK / Z</b> zoom aim</span><span><b>↑ / ↓</b> zoom in / out</span><span><b>E</b> doors · NPCs · kiosks · caches · cars · home furniture & appliances</span>
+        <span><b>SPACE</b> jump / drift / helicopter up</span><span><b>SHIFT</b> sprint / boost / helicopter fast</span><span><b>C</b> career / contracts</span><span><b>N</b> change weather</span>
+        <span><b>HELICOPTER</b> W/S fly · A/D turn · CTRL down</span><span><b>1–9</b> hotbar · <b>Q</b> cycle weapons</span><span><b>ESC</b> pause · <b>TAB</b> bag · <b>E</b> / <b>F</b> use</span><span><b>P</b> camera view · <b>R</b> radio · <b>G</b> graphics · <b>F3</b> FPS</span>
+      </div>
+      <button id="googleBtn" class="big hidden">SIGN IN WITH GOOGLE</button>
+      <div id="userBar" class="hidden"><span id="userName"></span></div>
+      <button id="playBtn" class="big hidden" disabled>LOADING…</button>
+      <small id="authMsg"></small>
+      <div class="menu-links">
+        <a href="privacy.html" target="_blank" rel="noopener">PRIVACY</a>
+        <a href="terms.html" target="_blank" rel="noopener">TERMS</a>
+        <button id="startHelpBtn" type="button">HOW TO PLAY</button>
+        <button id="startCreditsBtn" type="button">CREDITS</button>
+        <button id="consentReopen" type="button">COOKIES</button>
+        <button id="startSignOutBtn" type="button" class="hidden">SIGN OUT</button>
+      </div>
+      <small id="versionTag" class="version-tag"></small>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="screen hidden">
+    <div class="card"><h2>PAUSED</h2>
+      <button id="resumeBtn" class="big">RESUME</button>
+      <button id="charBtn" class="big alt">CHANGE CHARACTER</button>
+      <label class="vol">MUSIC <input id="musicVol" type="range" min="0" max="100" value="80"></label>
+      <label class="vol">EFFECTS <input id="sfxVol" type="range" min="0" max="100" value="100"></label>
+      <label class="vol">LOOK <input id="sensSlider" type="range" min="30" max="250" value="100"></label>
+      <button id="gfxBtn" class="big alt" type="button">GRAPHICS: LOW</button>
+      <div class="pause-row">
+        <button id="helpBtn" class="big alt" type="button">HOW TO PLAY</button>
+        <button id="creditsBtn" class="big alt" type="button">CREDITS</button>
+      </div>
+      <button id="restartBtn" class="big alt">RETURN TO CLINIC ($100)</button>
+      <div class="pause-account">
+        <button id="signOutBtn" class="big alt hidden" type="button">SIGN OUT</button>
+        <button id="deleteBtn" class="big danger hidden" type="button">DELETE MY ACCOUNT &amp; DATA</button>
+        <small id="accountMsg" role="status"></small>
+      </div>
+    </div>
+  </div>
+
+  <div id="careerScreen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="careerTitle">
+    <div class="card career-card">
+      <div class="career-heading"><div><small>KAIRO ATOLL · STREET REPUTATION</small><h2 id="careerTitle">CAREER PROFILE</h2></div><button id="careerCloseBtn" class="panel career-close" aria-label="Close career profile">✕</button></div>
+      <div class="career-hero"><div class="career-hero-top"><b id="careerHeroRank">ROOKIE</b><span id="careerHeroLevel">LEVEL 1</span></div><div class="career-hero-xp" id="careerHeroXp">0 / 500 XP TO NEXT LEVEL</div><div class="career-large-track"><i id="careerHeroBar"></i></div></div>
+      <div id="careerStats" class="career-stats"></div>
+      <div class="career-section-title">DAILY CHALLENGES <small id="dailyChallengeDate">Resets each day</small></div>
+      <div id="dailyChallengeList" class="contract-list"></div>
+      <div class="career-section-title">STREET CONTRACTS <small>Complete objectives and claim the rewards</small></div>
+      <div id="contractList" class="contract-list"></div>
+      <div class="career-section-title">CAREER MILESTONES <small>One-time rewards for major achievements</small></div>
+      <div id="milestoneList" class="contract-list"></div>
+      <button id="careerDoneBtn" class="big alt">CLOSE PROFILE</button>
+    </div>
+  </div>
+
+  <div id="courtScreen" class="screen hidden">
+    <div class="card"><small>KAIRO ATOLL COURT</small><h2>⚖️ THE JUDGE</h2>
+      <p id="judgeText"></p>
+      <input id="paySlider" type="range" min="0" max="0" step="10" value="0" aria-label="Amount to pay">
+      <b id="payInfo"></b>
+      <button id="verdictBtn" class="big">PAY</button>
+      <button id="jailBtn" class="big alt">PAY NOTHING, DO THE TIME</button>
+    </div>
+  </div>
+
+  <div id="bagScreen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="bagTitle">
+    <div class="card bag-card mc">
+      <div class="bag-heading">
+        <div><small>KAIRO ATOLL · PERSONAL STORAGE</small><h2 id="bagTitle">CARRY BAG</h2></div>
+        <button id="bagCloseBtn" class="panel bag-close" aria-label="Close bag">✕</button>
+      </div>
+      <p id="bagSummary" class="bag-summary">1 / 27 SLOTS USED</p>
+      <div id="bagDetail" class="mc-detail"></div>
+      <div id="bagList" class="mc-grid"></div>
+      <div class="mc-label">HOTBAR · CLICK A SLOT OR PRESS 1–9</div>
+      <div id="bagHotbar" class="mc-grid mc-hotbar"></div>
+      <p id="bagNote" class="bag-note">Items you collect are stored here. Weapons stay in your bag when you are arrested.</p>
+      <button id="bagDoneBtn" class="big">CLOSE BAG</button>
+    </div>
+  </div>
+
+  <div id="releaseScreen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="releaseTitle">
+    <div class="card release-card">
+      <small>FACILITY RELEASE CHECKPOINT</small>
+      <h2 id="releaseTitle">SENTENCE COMPLETED</h2>
+      <p id="releaseText">Your sentence is over. Would you like to leave?</p>
+      <button id="releaseLeaveBtn" class="big">YES · LEAVE FACILITY</button>
+      <button id="releaseStayBtn" class="big alt">NOT YET · I'LL STAY</button>
+    </div>
+  </div>
+
+  <div id="serviceScreen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="serviceTitle">
+    <div class="card service-card">
+      <small id="serviceKicker">KAIRO ATOLL SERVICES</small>
+      <h2 id="serviceTitle">SERVICES</h2>
+      <p id="serviceText"></p>
+      <div id="serviceButtons" class="service-buttons"></div>
+      <button id="serviceCloseBtn" class="big alt">CLOSE</button>
+    </div>
+  </div>
+
+  <div id="furnitureEditor" class="furniture-editor hidden" role="region" aria-label="Apartment furniture editor">
+    <div class="furniture-editor-card">
+      <small>HOME DESIGN MODE</small>
+      <strong id="furnitureEditorItem">SELECT FURNITURE</strong>
+      <p id="furnitureEditorHint">Aim at the floor and click to place.</p>
+      <div class="furniture-editor-actions">
+        <button id="furnitureRotateBtn" type="button">ROTATE · R</button>
+        <button id="furniturePickBtn" type="button">PICK UP · F</button>
+        <button id="furnitureFinishBtn" type="button">FINISH · ESC</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="creator" class="hidden">
+    <div class="sheet">
+      <h2>YOUR CHARACTER</h2>
+      <input id="charName" maxlength="14" placeholder="Username" aria-label="Username" autocomplete="off" spellcheck="false">
+      <small id="nameMsg" role="status"></small>
+      <div id="tabs"></div>
+      <div id="options"></div>
+      <div class="row"><button id="cancelBtn" class="big alt">BACK</button><button id="randomBtn" class="big alt">🎲 RANDOM</button><button id="doneBtn" class="big">DONE</button></div>
+    </div>
+    <p class="hint">Drag the character to turn it</p>
+  </div>
+
+  <div id="overScreen" class="screen hidden">
+    <div class="card"><h2 id="overTitle">FLATLINED</h2><p id="overText"></p>
+      <button id="respawnBtn" class="big">BACK TO THE STREETS</button>
+    </div>
+  </div>
+
+  <div id="helpScreen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="card">
+      <small>NEON TIDE</small><h2 id="helpTitle">HOW TO PLAY</h2>
+      <div id="helpControls" class="controls"></div>
+      <p class="help-tip">Visit <b>Juno</b> at the City Event Desk to take your first job. Collect cash, level up your career with <b>C</b>, and hunt down all 8 hidden Signal Cores. Finish every contract and milestone to become the <b>Legend of Kairo</b>.</p>
+      <button id="helpCloseBtn" class="big" type="button">CLOSE</button>
+    </div>
+  </div>
+
+  <div id="creditsScreen" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="creditsTitle">
+    <div class="card credits-card">
+      <small id="creditsKicker">NEON TIDE</small>
+      <h2 id="creditsTitle">CREDITS</h2>
+      <p id="creditsLead" class="hidden"></p>
+      <div id="creditsStats" class="career-stats hidden"></div>
+      <div class="credits-lines">
+        <span><small>A GAME BY</small><b data-cfg="studio"></b></span>
+        <span><small>ENGINE</small><b>THREE.JS</b></span>
+        <span><small>LOGIN &amp; CLOUD SAVES</small><b>FIREBASE</b></span>
+        <span><small>TYPEFACES</small><b>ORBITRON · RAJDHANI</b></span>
+        <span><small>THANK YOU FOR PLAYING</small><b>SEE YOU IN KAIRO ATOLL</b></span>
+      </div>
+      <small class="version-tag">NEON TIDE v<span data-cfg="version"></span></small>
+      <button id="creditsCloseBtn" class="big" type="button">CLOSE</button>
+    </div>
+  </div>
+
+  <div id="fatal" class="screen fatal-screen hidden" role="alertdialog" aria-modal="true"><div class="card"><h2>SOMETHING WENT WRONG</h2><p></p><button class="big" type="button" onclick="location.reload()">RELOAD</button></div></div>
+
+  <div id="tabLock" class="screen hidden" role="alertdialog" aria-modal="true" aria-labelledby="tabLockTitle"><div class="card"><small>NEON TIDE</small><h2 id="tabLockTitle">OPEN IN ANOTHER TAB</h2><p>Your game is already running in another tab or window. Saving is paused here so the two cannot overwrite each other's progress.</p><button id="tabTakeover" class="big" type="button">PLAY HERE INSTEAD</button></div></div>
+
+  <div id="errorBar" class="hidden" role="alert"><span>Something went wrong. Your progress autosaves every 15 seconds.</span><button id="errorReload" type="button">RELOAD</button><button id="errorDismiss" type="button" aria-label="Dismiss">✕</button></div>
+
+  <div id="consentBar" class="hidden" role="dialog" aria-labelledby="consentTitle" aria-describedby="consentText">
+    <div class="consent-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="46" height="46">
+        <defs><linearGradient id="ckg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf5a"/><stop offset="1" stop-color="#ff6fb5"/></linearGradient></defs>
+        <path d="M24 3.5A20.5 20.5 0 1 0 44.5 24a5.4 5.4 0 0 1-5.6-5.2 5.4 5.4 0 0 1-5.3-5.6 5.4 5.4 0 0 1-5.4-5.4A5.4 5.4 0 0 1 24 3.5z" fill="url(#ckg)" stroke="#fff3" stroke-width="1.4"/>
+        <circle cx="16" cy="17" r="2.6" fill="#3a1d4e"/><circle cx="14.5" cy="29.5" r="2.8" fill="#3a1d4e"/><circle cx="26" cy="26" r="2.4" fill="#3a1d4e"/><circle cx="29" cy="36" r="2.6" fill="#3a1d4e"/><circle cx="37" cy="29" r="2" fill="#3a1d4e"/>
+      </svg>
+    </div>
+    <div class="consent-body">
+      <h3 id="consentTitle">COOKIES</h3>
+      <p id="consentText">We always keep you signed in and remember your settings. With your OK, Google Analytics also counts anonymous visits and crashes so we can make Neon Tide better. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
+    </div>
+    <div class="consent-actions">
+      <button id="consentDecline" type="button">ESSENTIAL ONLY</button>
+      <button id="consentAccept" type="button">ACCEPT ALL</button>
+    </div>
+  </div>
+
+  <!-- Game scripts (three.js, Firebase, release.js, app.js) are loaded by launch.js at launch time -->
+</body>
+</html>

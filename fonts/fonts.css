@@ -1,0 +1,14 @@
+/* Self-hosted fonts, licensed under the SIL Open Font License 1.1 (https://openfontlicense.org):
+   Orbitron  - Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron)
+   Rajdhani  - Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)
+   Inter     - Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+   Hosted here (not on Google Fonts) so no visitor data is sent to a third party. */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 600; font-display: swap; src: url('orbitron-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; src: url('orbitron-latin-900-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 500; font-display: swap; src: url('rajdhani-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Rajdhani'; font-style: normal; font-weight: 700; font-display: swap; src: url('rajdhani-latin-700-normal.woff2') format('woff2'); }
+/* Used by the launch countdown (loaded only while the countdown is on screen) */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 800; font-display: swap; src: url('orbitron-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('inter-latin-600-normal.woff2') format('woff2'); }

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy · NEON TIDE</title>
+  <meta name="robots" content="index,follow">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="legal.css?v=1.0.0">
+  <link rel="stylesheet" href="fonts/fonts.css?v=1.0.0">
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← BACK TO THE GAME</a>
+  <small class="meta">LAST UPDATED 5 DECEMBER 2026</small>
+  <h1>PRIVACY POLICY</h1>
+  <p>This policy explains what <b>Neon Tide</b> (“the game”) does with your information. The game is operated by <b data-cfg="studio"></b> (“we”, “us”). You can reach us about anything here at <a id="mail" href="#"><span data-cfg="contactEmail"></span></a>.</p>
+
+  <h2>WHAT WE COLLECT</h2>
+  <table>
+    <tr><th>Information</th><th>Why</th></tr>
+    <tr><td>Your Google account identifier, email address and display name (through Google sign-in and Firebase Authentication)</td><td>To sign you in and attach your save to you. We do not show your email or Google name to other players.</td></tr>
+    <tr><td>The username you choose</td><td>To name your character, and to keep usernames unique.</td></tr>
+    <tr><td>Your game save: character look, cash, items, vehicles, progress, settings stored with your save, and timestamps</td><td>To let you continue on any device.</td></tr>
+    <tr><td>Settings saved on your device (look speed, graphics choice, your analytics choice)</td><td>To remember your preferences. These stay in your browser’s local storage.</td></tr>
+    <tr><td><b>Only if you click “Yes, allow”:</b> anonymous usage and crash information (Google Analytics for Firebase), such as device and browser type, approximate region, and game events like errors</td><td>To count players and fix problems.</td></tr>
+  </table>
+  <p>We do not sell your information, show advertising, or use your data to profile you.</p>
+
+  <h2>COOKIES AND LOCAL STORAGE</h2>
+  <ul>
+    <li><b>Always on (strictly necessary):</b> your browser’s storage keeps you signed in (Firebase Authentication) and remembers your settings, your cookie choice and which game tab is active. These are needed for the game to work, so they do not need consent.</li>
+    <li><b>Only if you choose “Accept all”:</b> Google Analytics for Firebase sets analytics cookies (such as <code>_ga</code>) to count visits and crashes. Choose “Essential only” and none of these are used. If you change your choice later, analytics stops right away.</li>
+  </ul>
+
+  <h2>WHO PROCESSES IT</h2>
+  <p>Sign-in, cloud saves and (if you allow it) analytics are provided by <b>Google Firebase</b> (Google LLC / Google Ireland Limited). Google acts as our processor and may process data in the EU, the United States and other countries under its data processing terms. The Firebase code libraries are loaded from Google’s servers (gstatic.com), which means Google receives your IP address when you open the game. Fonts, the 3D engine and all other game files are served from the same place as the game itself, not from third-party font or script networks. The company that hosts the game files may keep ordinary server logs (such as IP address and time of request) for security.</p>
+
+  <h2>LEGAL BASIS (EU / UK)</h2>
+  <ul>
+    <li><b>Contract</b> – account, username and save data are needed to run the game you asked to play.</li>
+    <li><b>Consent</b> – analytics only runs after you accept it. You can change your mind at any time with the “Cookies” link on the game’s start screen, or by clearing this site’s data in your browser.</li>
+    <li><b>Legitimate interests</b> – basic security and preventing abuse of the service.</li>
+  </ul>
+
+  <h2>HOW LONG WE KEEP IT</h2>
+  <p>Your account and save are kept until you delete them. If you do not play for a long time we may remove inactive accounts.</p>
+
+  <h2>YOUR RIGHTS</h2>
+  <p>You can ask us for access to, correction of, or a copy of your data, object to or restrict processing, and withdraw consent. <b>You can delete everything yourself:</b> open the pause menu in the game (<b>ESC</b>) and press <b>DELETE MY ACCOUNT &amp; DATA</b>. That removes your save, your username and your sign-in. If you are in the EU/EEA you may also complain to your local data protection authority (in the Netherlands: the <i>Autoriteit Persoonsgegevens</i>).</p>
+
+  <h2>CHILDREN</h2>
+  <p>The game is not directed at children under 13 (or under 16 where your country requires parental consent for online services). Do not use it if you are under that age. The game contains fictional crime themes and cartoon-style violence.</p>
+
+  <h2>CHANGES</h2>
+  <p>If we change this policy we will update the date above. Material changes will be announced in the game.</p>
+
+  <p><a href="#" id="consentReopen">Analytics settings</a> · <a href="terms.html">Terms of Use</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+  document.querySelectorAll('[data-cfg]').forEach(function (el) { el.textContent = (window.NT_CONFIG || {})[el.dataset.cfg] || ''; });
+  document.getElementById('mail').href = 'mailto:' + ((window.NT_CONFIG || {}).contactEmail || '');
+  document.getElementById('consentReopen').addEventListener('click', function (e) {
+    e.preventDefault();
+    try { localStorage.removeItem('nt-consent'); } catch (x) {}
+    alert('Your analytics choice was reset. You will be asked again the next time you open the game.');
+  });
+</script>
+</body>
+</html>
